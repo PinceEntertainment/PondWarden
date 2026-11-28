@@ -30,28 +30,41 @@ Pour corriger une traduction : `scripts/i18n.gd` contient tous les textes, angla
 
 ## Comment jouer
 
+**Le départ** : tu rachètes un petit étang laissé à l'abandon. L'eau est trouble (santé 40 %), les roseaux ont
+envahi les bords, des déchets traînent partout et il n'y a que trois vieux pontons. Des poissons sauvages y vivent
+déjà (espèces et nombre tirés au hasard à chaque partie), mais **personne ne sait lesquels** : commande une étude.
+
+
 - **Barre du bas** : choisis un outil (survole une icône pour voir son nom et son prix), puis clique sur la carte.
   La case survolée devient verte si c'est possible, rouge sinon (la raison s'affiche au-dessus de la barre).
   - *Creuser* / *Remblayer* : 1 $ la case, on peut **glisser la souris** pour en faire plusieurs.
   - *Ponton* : un poste de pêche sur la berge. **Un pêcheur par ponton** : pas de ponton libre = client perdu.
   - *Plantes* et *Aérateur* : améliorent la santé de l'eau chaque nuit.
   - *Banc*, *Poubelle* : confort et moins de déchets. *Boutique d'appâts*, *Buvette* : commerces qui rapportent.
+  - *Nettoyer* : ramasse les déchets autour du curseur (2 $ le clic). Les déchets salissent l'eau et font fuir
+    les clients ; les pêcheurs en laissent un peu en partant, l'agent d'entretien en ramasse 10 par jour.
   - *Démolir* : rembourse la moitié du prix.
 - **Le bouton Gestion et les icônes à droite de la barre** (ou la touche **G**) ouvrent la fenêtre de gestion :
   - *Prix* : licences no kill et kill, quota de la licence kill, prix de la buvette et de la boutique.
     À côté de chaque prix, l'avis des clients (bon marché, correct, cher...).
   - *Alevins* : achat chez le pisciculteur, **alevins** (pas chers, il faut attendre qu'ils grandissent) ou
     **adultes** (prêts à être pêchés), avec le **nombre** de son choix. 14 espèces en vente, certaines débloquées par la note.
-  - *Étang* : chaque espèce avec son nombre, les poissons pêchables, la taille moyenne, le plus gros, le mois du frai,
-    la nourriture disponible et les records de l'étang.
+  - *Étang* : la taille de l'étang, les **études piscicoles** et les records.
+    *Sondage rapide* (80 $) : quelques filets, donne les espèces courantes et un nombre approximatif (±40 %).
+    *Inventaire complet* (300 $) : pêche électrique, toutes les espèces, nombre (±12 %), taille moyenne, plus gros
+    poisson et nourriture utilisée. Les chiffres sont ceux du jour de l'étude : l'étang continue d'évoluer.
+    Une espèce attrapée par un pêcheur devient aussi « connue ».
   - *Employés* : garde-pêche, agent d'entretien, accueil (salaires payés chaque soir).
   - *Finances* : recettes et dépenses du jour par poste, historique des journées et des mois, emprunt bancaire.
   - *Avis* : la note de l'étang et les derniers avis des pêcheurs, avec leur commentaire.
   - *Objectifs* : ce que la note débloque.
 - **Les poissons ne se voient pas** : leur présence se devine aux ronds dans l'eau, aux bulles et aux éclaboussures.
 - **Chaque poisson a sa taille** : il grandit selon la saison et la nourriture, jusqu'à la taille adulte de son espèce.
+  **Petit étang = petits poissons** : les grandes espèces (carpe, brochet, silure, esturgeon...) n'atteignent qu'une
+  partie de leur taille normale dans un petit étang (62 % au départ, affiché dans l'onglet Étang). Creuse pour
+  agrandir l'étang et leur donner de la place. Les petites espèces (gardon, ablette) sont peu touchées.
   Environ 6 poissons sur 1000 ont les gènes d'un géant : ils deviennent **légendaires** (1,3 à 1,5 fois la taille
-  normale, jamais plus). On raconte qu'une carpe géante vit déjà dans l'étang...
+  normale, jamais plus).
 - **L'écosystème** : chaque nuit les poissons grandissent, les carnassiers (perche, brochet, sandre, black-bass,
   silure, anguille) mangent les poissons plus petits qu'eux, et au printemps chaque espèce fraie à son mois.
   Les jeunes survivent mieux avec des plantes et des roseaux, et s'il reste de la nourriture. Trop de poissons :

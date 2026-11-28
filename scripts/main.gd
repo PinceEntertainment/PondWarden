@@ -73,6 +73,9 @@ const TINT_KEYS := [[6.0, Color(0.70, 0.68, 0.80)], [8.0, Color(0.84, 0.84, 0.86
 
 var tex := {}
 var src_img := {}                     # images sources du terrain (8 x 8)
+var clean_water := {}                 # images d'eau d'origine, avant d'être troublées
+var murk_level := -1                  # trouble de l'eau actuellement peint (0 à 10)
+var trash: Array = []                 # déchets : {p: position en pixels, k: sorte (0 à 3)}
 var terrain_img: Image
 var terrain_tex: ImageTexture
 
@@ -88,8 +91,11 @@ func _ready() -> void:
 		var img: Image = tex[n].get_image()
 		img.convert(Image.FORMAT_RGBA8)
 		src_img[n] = img
+		if n.begins_with("water"):
+			clean_water[n] = img.duplicate()
 
 	_generate_map()
+	_update_murk()
 
 	water_life = WaterLife.new()
 	water_life.main = self
@@ -137,6 +143,7 @@ func _ready() -> void:
 	_repaint(Rect2i(0, 0, W, H))
 	terrain_tex = ImageTexture.create_from_image(terrain_img)
 	_refresh_world()
+	Game.init_pond()
 	_plan_regulars()
 
 
@@ -234,7 +241,8 @@ func _generate_map() -> void:
 	var center := Vector2(82.0, 40.0)
 	for y in H:
 		for x in W:
-			var v := Vector2((x + 0.5 - center.x) / 42.0, (y + 0.5 - center.y) / 25.0)
+			# L'étang racheté est petit : on l'agrandira en creusant
+			var v := Vector2((x + 0.5 - center.x) / 24.0, (y + 0.5 - center.y) / 14.0)
 			var ang := v.angle()
 			var radius := 1.0 + 0.09 * sin(ang * 2.0 + 0.6) + 0.06 * sin(ang * 3.0 + 2.0) \
 				+ 0.035 * sin(ang * 7.0 + 1.0)
@@ -280,12 +288,21 @@ func _generate_map() -> void:
 	for y in H:
 		for x2 in W:
 			var c := Vector2i(x2, y)
-			if is_water(c) and dist[idx(c)] <= 2 and reed_noise.get_noise_2d(x2, y) > 0.25 \
-					and rng.randf() < 0.35:
+			# L'étang est laissé à l'abandon : les roseaux ont envahi les bords
+			if is_water(c) and dist[idx(c)] <= 3 and reed_noise.get_noise_2d(x2, y) > 0.0 \
+					and rng.randf() < 0.55:
 				reeds.append({"c": c, "v": rng.randi_range(0, 1)})
 
-	# Cinq pontons de départ, répartis autour de l'étang
-	for dir in [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, -1)]:
+	# Des déchets un peu partout près de l'eau, laissés par l'ancien propriétaire
+	for k in 160:
+		var c := Vector2i(rng.randi_range(0, W - 1), rng.randi_range(0, H - 1))
+		var d := dist[idx(c)]
+		if tile(c) == T.GRASS and d >= 1 and d <= 9 or is_water(c) and d <= 2:
+			trash.append({"p": Vector2(c * TILE) + Vector2(rng.randf_range(0, 3), rng.randf_range(0, 3)),
+				"k": rng.randi_range(0, 3)})
+
+	# Trois vieux pontons de départ, répartis autour de l'étang
+	for dir in [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, -1)]:
 		var c := Vector2i(center)
 		while is_water(c):
 			c += dir
@@ -445,6 +462,7 @@ func _refresh_world() -> void:
 	Game.bins = counts.bin
 	Game.has_buvette = counts.buvette > 0
 	Game.has_boutique = counts.boutique > 0
+	Game.trash_count = trash.size()
 	Game.cover = reeds.size()
 	Game.stats_changed.emit()
 	build_layer.queue_redraw()
@@ -473,7 +491,7 @@ func _repaint(area: Rect2i) -> void:
 			match tile(c):
 				T.WATER:
 					# eau peu profonde près du bord, puis moyenne, puis profonde au large
-					n = "water_shallow" if d <= 2 else ("water" if d <= 5 else "water_deep")
+					n = "water_shallow" if d <= 2 else ("water" if d <= 4 else "water_deep")
 				T.PATH:
 					n = "path"
 				_:
@@ -545,6 +563,9 @@ func check_tool(c: Vector2i) -> String:
 		"demolish":
 			if not occ.has(c):
 				reason = tr("Nothing to demolish here")
+		"clean":
+			if _trash_near(c).is_empty():
+				reason = tr("No litter here")
 	if reason == "" and Game.unlock_info(tool).size() > 0 and not Game.is_unlocked(tool):
 		reason = tr("Unlocked when the pond reaches %.1f stars") % Game.unlock_info(tool).stars
 	if reason == "" and cost > 0 and not Game.can_afford(cost):
@@ -587,6 +608,12 @@ func apply_tool(c: Vector2i, quiet := false) -> void:
 		"ponton", "plant", "aerator", "bench", "bin", "boutique", "buvette":
 			_place(c, tool)
 			_clear_reeds(c, 4 if tool == "ponton" else 1)
+		"clean":
+			var near := _trash_near(c)
+			for t in near:
+				trash.erase(t)
+			float_text(cell_center(c), tr("%d litter picked up") % near.size(), Color(0.7, 1, 0.7))
+			build_layer.queue_redraw()
 		"demolish":
 			var a := object_at(c)
 			var what: String = objects[a]
@@ -827,6 +854,52 @@ func _on_day_ended(_report: Dictionary) -> void:
 	hud.show_report(_report)
 
 
+## Déchets à portée de l'outil Nettoyer (environ 3 cases autour du curseur).
+func _trash_near(c: Vector2i) -> Array:
+	var center := cell_center(c)
+	return trash.filter(func(t): return t.p.distance_to(center) <= TILE * 3.5)
+
+
+## Un pêcheur qui part laisse parfois un déchet près de son ponton (moins s'il y a des poubelles).
+func add_trash_near(c: Vector2i) -> void:
+	if randf() > 0.35 * (1.0 - minf(Game.bins * 0.15, 0.6)):
+		return
+	var p := cell_center(c) + Vector2(randf_range(-8, 8), randf_range(-8, 8))
+	if is_water(Vector2i((p / TILE).floor())) and randf() < 0.5:
+		return
+	trash.append({"p": p, "k": randi_range(0, 3)})
+	Game.trash_count = trash.size()
+	build_layer.queue_redraw()
+
+
+## L'eau se trouble quand la santé de l'étang baisse : vert-brun et vaseuse.
+func _update_murk() -> void:
+	var level := int(round((1.0 - Game.health / 100.0) * 10.0))
+	if level == murk_level:
+		return
+	murk_level = level
+	var f := level / 10.0 * 0.85
+	var murk := Color(0.30, 0.34, 0.16)
+	for n in clean_water:
+		var img: Image = clean_water[n].duplicate()
+		for y in img.get_height():
+			for x in img.get_width():
+				var col := img.get_pixel(x, y)
+				img.set_pixel(x, y, col.lerp(murk, f))
+		src_img[n] = img
+	if terrain_img != null:
+		_repaint(Rect2i(0, 0, W, H))
+		terrain_tex.update(terrain_img)
+		queue_redraw()
+
+
 func _on_day_started() -> void:
+	# La nuit, l'agent d'entretien ramasse une partie des déchets
+	if Game.staff.agent:
+		for k in mini(10, trash.size()):
+			trash.pop_back()
+	Game.trash_count = trash.size()
+	build_layer.queue_redraw()
+	_update_murk()
 	water_life.on_map_changed()
 	_plan_regulars()

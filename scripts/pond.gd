@@ -103,6 +103,9 @@ const LEGEND_RATIO := 1.25
 ## Nourriture des poissons non carnassiers : kilos par unité d'eau.
 const FOOD_KG_PER_UNIT := 2.2
 const MAX_PER_SPECIES := 1200
+## Petit étang = petits poissons. Un étang de cette taille (en unités d'eau,
+## environ 3 400 cases) laisse les poissons atteindre leur taille normale.
+const FULL_SIZE_UNITS := 60.0
 
 ## Croissance selon le mois (0 = janvier) : rien en hiver, maximale l'été.
 const WARM_GROWTH := [0.0, 0.1, 0.4, 0.8, 1.0, 1.0, 1.0, 1.0, 0.8, 0.5, 0.2, 0.0]
@@ -218,6 +221,14 @@ func stats(sp: String) -> Dictionary:
 	return s
 
 
+## Fraction de la taille normale qu'une espèce peut atteindre dans cet étang.
+## Les grandes espèces souffrent plus du manque de place que les petites.
+static func size_scale(sp: String, units: float) -> float:
+	var room := clampf(sqrt(units / FULL_SIZE_UNITS), 0.45, 1.0)
+	var big := clampf(SPECIES[sp].linf / 100.0, 0.3, 1.0)
+	return lerpf(1.0, room, big)
+
+
 func food_capacity_kg(units: float, health: float, plants: int, aerators: int) -> float:
 	var c := units * FOOD_KG_PER_UNIT * (0.5 + health / 100.0)
 	c *= 1.0 + minf(plants, 30) * 0.01
@@ -269,7 +280,8 @@ func note_record(sp: String, l: float, who: String, day: int) -> bool:
 ## mangés, morts, et des messages pour le bilan.
 func simulate_night(month: int, first_day_of_month: bool, units: float, health: float,
 		plants: int, aerators: int, cover: int) -> Dictionary:
-	var out := {"born": {}, "eaten": {}, "died": {}, "events": [], "load": 0.0}
+	var out := {"born": {}, "eaten": {}, "died": {}, "events": [], "load": 0.0, "hungry": [],
+		"no_adults": [], "crowded": []}
 	units = maxf(units, 1.0)
 	var capacity := food_capacity_kg(units, health, plants, aerators)
 	var peaceful := biomass_kg(true)
@@ -313,7 +325,7 @@ func simulate_night(month: int, first_day_of_month: bool, units: float, health: 
 		var starving: bool = info.get("pred", false) and preds_hungry.has(sp)
 		if out.load > 1.4 and not info.get("pred", false):
 			mort += (out.load - 1.4) * 0.03                # trop de poissons pour la nourriture
-		var linf: float = info.linf
+		var linf: float = info.linf * size_scale(sp, units)
 		var died := 0
 		var i := arr.size() - 1
 		while i >= 0:
@@ -328,7 +340,8 @@ func simulate_night(month: int, first_day_of_month: bool, units: float, health: 
 				arr.pop_back()
 				died += 1
 			else:
-				fsh.l += (linf * fsh.m - fsh.l) * rate * temp * f_food * (2.0 if giant else 1.0)
+				# Un poisson déjà trop grand pour cet étang ne rétrécit pas : il arrête de grandir
+				fsh.l += maxf(0.0, linf * fsh.m - fsh.l) * rate * temp * f_food * (2.0 if giant else 1.0)
 			i -= 1
 		if died > 0:
 			out.died[sp] = died
@@ -348,7 +361,7 @@ func simulate_night(month: int, first_day_of_month: bool, units: float, health: 
 					adults += 1
 			if adults < 2:
 				if fish[sp].size() > 0 and adults < 2:
-					out.events.append(tr("%s: not enough adults to breed.") % tr(info.name))
+					out.no_adults.append(sp)
 				continue
 			var young := int(adults * info.fecundity * cover_factor * room * water * randf_range(0.7, 1.3))
 			young = mini(young, MAX_PER_SPECIES - fish[sp].size())
@@ -357,14 +370,14 @@ func simulate_night(month: int, first_day_of_month: bool, units: float, health: 
 				for k in young:
 					arr.append(_new_fish(sp, randf_range(2.5, 4.5)))
 				out.born[sp] = young
-				out.events.append(tr("Spawning (%s): %d young survived.") % [tr(info.name).to_lower(), young])
+				pass
 			elif room <= 0.0:
-				out.events.append(tr("%s: the pond is overcrowded, no young survived.") % tr(info.name))
+				out.crowded.append(sp)
 
 	if out.load > 1.2:
 		out.events.append(tr("The fish are short of food: they grow poorly."))
 	for sp in preds_hungry:
-		out.events.append(tr("Not enough fish to hunt for the %s.") % tr(SPECIES[sp].name).to_lower())
+		out.hungry.append(sp)
 	recount_all()
 	return out
 

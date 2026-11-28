@@ -29,6 +29,7 @@ var loan_button: Button
 var reviews_text: RichTextLabel
 var goals_text: RichTextLabel
 var pond_text: RichTextLabel
+var survey_buttons := {}
 var price_feedback := {}
 var buy_adult := false           # onglet Alevins : acheter des alevins ou des adultes
 var buy_qty := {}                # quantité choisie par espèce
@@ -57,6 +58,7 @@ const TOOLS := [
 	["bin", "Bin", "Each bin reduces the litter anglers leave (up to -60%)"],
 	["boutique", "Bait shop", "Sells bait near reception (price in Management) and improves comfort"],
 	["buvette", "Snack bar", "Sells drinks while anglers fish (price in Management) and improves comfort"],
+	["clean", "Clean up", "Pick up the litter around the cursor ($2 per click)"],
 	["demolish", "Demolish", "Removes a building (50% refunded)"],
 ]
 
@@ -67,7 +69,7 @@ const CATEGORY_NAMES := {
 	"emprunt": "Bank loan",
 	"construction": "Buildings", "alevins": "Fish stocking", "salaire_garde": "Warden wage",
 	"salaire_agent": "Groundskeeper wage", "salaire_accueil": "Reception wage",
-	"entretien": "Upkeep", "remboursement": "Loan repayment",
+	"entretien": "Upkeep", "remboursement": "Loan repayment", "etude": "Fish surveys",
 }
 const GREEN := "#9be38f"
 const RED := "#f0a08a"
@@ -396,7 +398,12 @@ func _describe_cell(c: Vector2i) -> String:
 			"buvette":
 				return tr("Snack bar: $%d per drink") % Game.prices.buvette
 	if main.is_water(c):
-		return tr("Water: about %d fish in the pond (%d tiles)") % [int(Game.total_fish()), Game.water_tiles]
+		if Game.survey.is_empty():
+			return tr("Water: %d tiles. Nobody knows how many fish live here (order a survey in Management > Pond)") % Game.water_tiles
+		var tot := 0
+		for sp in Game.survey.data:
+			tot += Game.survey.data[sp].n
+		return tr("Water: %d tiles, about %d fish at the last survey (day %d)") % [Game.water_tiles, tot, Game.survey.day]
 	if main.tile(c) == main.T.TREE:
 		return tr("Trees and bushes")
 	if main.tile(c) == main.T.PATH:
@@ -638,6 +645,16 @@ func _change_qty(sp: String, d: int) -> void:
 
 func _build_pond_tab() -> void:
 	var vb := _tab("Pond")
+	var row := HBoxContainer.new()
+	vb.add_child(row)
+	for k in ["quick", "full"]:
+		var info: Dictionary = Game.SURVEYS[k]
+		var b := _small_button(tr("%s ($%d)") % [tr(info.name), info.cost], func(): Game.do_survey(k); _refresh_manage())
+		b.tooltip_text = tr(info.desc)
+		b.mouse_entered.connect(func(): _hover_hint(tr(info.desc)))
+		b.mouse_exited.connect(update_tool_hint)
+		row.add_child(b)
+		survey_buttons[k] = b
 	pond_text = _rich(9)
 	vb.add_child(pond_text)
 
@@ -749,44 +766,48 @@ func _refresh_finance() -> void:
 func _refresh_pond() -> void:
 	var pond = Game.pond
 	var units := maxf(Game.water_units(), 1.0)
-	var cap: float = pond.food_capacity_kg(units, Game.health, Game.plants, Game.aerators)
-	var peaceful: float = pond.biomass_kg(true)
-	var load := peaceful / maxf(cap, 1.0)
-	var load_col := GREEN if load < 1.0 else (GOLD if load < 1.3 else RED)
-	var t := tr("[b]The pond: %d fish, %s in total[/b]   [color=#a0a8b0]%s · water %d %%[/color]\n") % [
-		pond.total_count(), Pond.weight_text(pond.biomass_kg() * 1000.0), Game.season(), int(Game.health)]
-	t += tr("Food for non-predatory fish: [color=%s]%d %% used[/color] (%s out of %s possible). ") % [
-		load_col, int(load * 100), Pond.weight_text(peaceful * 1000.0), Pond.weight_text(cap * 1000.0)]
-	t += tr("[color=#a0a8b0]Above 100%, fish grow poorly and the water gets worse. Plants, an aerator and water health increase the food.[/color]\n")
-	t += tr("[table=7][cell][b]Species  [/b][/cell][cell][b]Count  [/b][/cell][cell][b]Catchable  [/b][/cell][cell][b]Adults  [/b][/cell][cell][b]Avg size  [/b][/cell][cell][b]Biggest  [/b][/cell][cell][b]Spawning[/b][/cell]")
+	var room := Pond.size_scale("carpe", units)
+	var t := tr("[b]Your pond: %d water tiles[/b]   [color=#a0a8b0]%s · water health %d %% · litter %d[/color]\n") % [
+		Game.water_tiles, Game.season(), int(Game.health), Game.trash_count]
+	var room_col := GREEN if room >= 0.95 else (GOLD if room >= 0.7 else RED)
+	t += tr("Big fish can reach [color=%s]%d %%[/color] of their normal size here. Small pond = small fish: dig to give them room.\n") % [
+		room_col, int(room * 100)]
+	if Game.survey.is_empty():
+		t += "\n" + tr("[b]Nobody knows what lives in this pond.[/b] Order a survey to find out which species are here and roughly how many.") + "\n"
+	else:
+		var sv: Dictionary = Game.survey
+		var full: bool = sv.level == "full"
+		t += "\n" + tr("[b]%s, day %d[/b] [color=#a0a8b0](estimates, the pond keeps changing)[/color]\n") % [
+			tr(Game.SURVEYS[sv.level].name), sv.day]
+		if full:
+			var load: float = sv.load
+			var load_col := GREEN if load < 1.0 else (GOLD if load < 1.3 else RED)
+			t += tr("Food for non-predatory fish: [color=%s]%d %% used[/color].") % [load_col, int(load * 100)] + " "
+			t += tr("[color=#a0a8b0]Above 100%, fish grow poorly and the water gets worse.[/color]") + "\n"
+		t += tr("[table=5][cell][b]Species  [/b][/cell][cell][b]Estimate  [/b][/cell][cell][b]Avg size  [/b][/cell][cell][b]Biggest  [/b][/cell][cell][b]Spawning[/b][/cell]")
+		for sp in Game.SPECIES_ORDER:
+			if not sv.data.has(sp):
+				continue
+			var e: Dictionary = sv.data[sp]
+			var info: Dictionary = Game.SPECIES[sp]
+			var avg := "-"
+			var big := "-"
+			if e.has("avg"):
+				avg = "%d cm" % int(e.avg)
+				big = "%d cm" % int(e.max)
+				if Pond.is_legend(sp, e.max):
+					big = "[color=%s]%d cm ★[/color]" % [GOLD, int(e.max)]
+			var spawn: String = tr("does not breed") if info.mature <= 0.0 else tr(Game.MONTH_NAMES[info.spawn])
+			t += "[cell]%s%s  [/cell][cell]~%d[/cell][cell]%s[/cell][cell]%s[/cell][cell][color=#a0a8b0]%s[/color][/cell]" % [
+				tr(info.name), tr(" (P)") if info.get("pred", false) else "", e.n, avg, big, spawn]
+		t += tr("[/table]\n[color=#a0a8b0](P) = predator: eats fish smaller than itself. ★ = legendary size.[/color]\n")
+		if not full:
+			t += tr("[color=#a0a8b0]A quick survey misses rare species. The full inventory also gives sizes.[/color]\n")
+	var seen := []
 	for sp in Game.SPECIES_ORDER:
-		var st: Dictionary = pond.stats(sp)
-		var info: Dictionary = Game.SPECIES[sp]
-		if st.count == 0 and not Game.can_buy_species(sp):
-			continue
-		var col := "#e8e8e0" if st.count > 0 else "#707880"
-		var big := "-"
-		if st.count > 0:
-			big = "%d cm" % int(st.max)
-			if Pond.is_legend(sp, st.max):
-				big = "[color=%s]%d cm ★[/color]" % [GOLD, int(st.max)]
-		var spawn: String = tr("does not breed") if info.mature <= 0.0 else tr(Game.MONTH_NAMES[info.spawn]).to_lower()
-		t += "[cell][color=%s]%s%s[/color]  [/cell][cell]%d[/cell][cell]%d[/cell][cell]%s[/cell][cell]%s[/cell][cell]%s[/cell][cell][color=#a0a8b0]%s[/color][/cell]" % [
-			col, tr(info.name), tr(" (P)") if info.get("pred", false) else "", st.count, st.catchable,
-			("%d" % st.adults) if info.mature > 0.0 else "-",
-			("%d cm" % int(st.avg)) if st.count > 0 else "-", big, spawn]
-	t += tr("[/table]\n[color=#a0a8b0](P) = predator: eats fish smaller than itself. ★ = legendary size.[/color]\n")
-	if not Game.history.is_empty():
-		var last: Dictionary = Game.history[-1]
-		var parts := []
-		for k in [["born", tr("born")], ["eaten", tr("eaten by predators")], ["died", tr("died naturally")]]:
-			var n := 0
-			for sp in last.get(k[0], {}):
-				n += last[k[0]][sp]
-			if n > 0:
-				parts.append("%d %s" % [n, k[1]])
-		if parts.size() > 0:
-			t += tr("Last night: %s.\n") % ", ".join(parts)
+		if Game.known.has(sp):
+			seen.append(tr(Game.SPECIES[sp].name))
+	t += "\n" + tr("[b]Species seen so far[/b] (caught by anglers or found by a survey): %s") % (", ".join(seen) if seen.size() > 0 else "-") + "\n"
 	t += tr("\n[b]Pond records[/b] (biggest fish caught)\n")
 	if pond.records.is_empty():
 		t += tr("  None yet.\n")
@@ -796,6 +817,8 @@ func _refresh_pond() -> void:
 			t += tr("  %s: %d cm, %s, by %s (day %d)%s\n") % [tr(Game.SPECIES[sp].name), int(round(r.cm)),
 				Pond.weight_text(r.g), r.by, r.day, (tr("  [color=%s]★ legendary[/color]") % GOLD) if Pond.is_legend(sp, r.cm) else ""]
 	pond_text.text = t
+	for k in survey_buttons:
+		survey_buttons[k].disabled = Game.money < Game.SURVEYS[k].cost
 
 
 func _refresh_reviews() -> void:
@@ -975,19 +998,7 @@ func show_report(r: Dictionary) -> void:
 		t += tr("    [color=%s]The poacher took %d fish without getting caught.[/color]\n") % [RED, r.poached]
 	t += tr("[b]Pond[/b]\n")
 	t += tr("    Health: %d %% → %d %%\n") % [int(r.health_start), int(r.health_end)]
-	var parts := []
-	for sp in Game.SPECIES_ORDER:
-		var a := int(r.stock_start.get(sp, 0))
-		var b := int(r.stock_end.get(sp, 0))
-		if a == 0 and b == 0:
-			continue
-		parts.append("%s %d → [color=%s]%d[/color]" % [tr(Game.SPECIES[sp].name), a, GREEN if b >= a else RED, b])
-	t += tr("    Fish: ") + ", ".join(parts) + "\n"
-	var nb := {"born": 0, "eaten": 0, "died": 0}
-	for k in nb:
-		for sp in r.get(k, {}):
-			nb[k] += r[k][sp]
-	t += tr("    Tonight: %d births, %d eaten by predators, %d natural deaths\n") % [nb.born, nb.eaten, nb.died]
+	t += tr("    Litter on the banks: %d\n") % Game.trash_count
 	for lg in r.get("legends", []):
 		t += tr("    [color=%s]★ Legendary catch: %s of %d cm by %s[/color]\n") % [GOLD,
 			tr(Game.SPECIES[lg.sp].name).to_lower(), int(round(lg.l)), lg.by]
@@ -1093,7 +1104,8 @@ func _refresh() -> void:
 		var row: Dictionary = stock_rows[sp]
 		var info: Dictionary = Game.SPECIES[sp]
 		var n: int = Game.pond.count(sp)
-		row.have.text = "%d" % n
+		var est: int = Game.estimate(sp)
+		row.have.text = ("~%d" % est) if est >= 0 else ("✓" if Game.known.has(sp) else "?")
 		var price: float = info.adult_price if buy_adult else info.fry_price
 		var length: float = info.adult_len if buy_adult else info.fry_len
 		row.qty.text = "%d" % buy_qty[sp]

@@ -400,7 +400,19 @@ def ic_reviews(i):
     for x in (3, 7, 11):
         rect(i, x, 5, 2, 2, hexc("f0c94a"))
 
-for n, d in [("observe", ic_observe), ("dig", ic_dig), ("fill", ic_fill), ("ponton", ic_ponton),
+def ic_clean(i):  # sac poubelle et pince
+    disc(i, 7, 10, 4.5, hexc("3a3f44"))
+    rect(i, 6, 4, 3, 2, hexc("3a3f44"))
+    rect(i, 5, 3, 5, 1, hexc("d8c84a"))
+    px(i, 5, 9, hexc("5a6066"))
+    px(i, 6, 8, hexc("5a6066"))
+    for k in range(6):
+        px(i, 12, 3 + k, hexc("a8743f"))
+    px(i, 11, 9, hexc("c8c8c8"))
+    px(i, 13, 9, hexc("c8c8c8"))
+
+
+for n, d in [("observe", ic_observe), ("clean", ic_clean), ("dig", ic_dig), ("fill", ic_fill), ("ponton", ic_ponton),
              ("plant", ic_plant), ("aerator", ic_aer), ("demolish", ic_demolish), ("coin", ic_coin),
              ("health", ic_health), ("star", ic_star), ("person", ic_person), ("fish", ic_fish),
              ("manage", ic_manage), ("bench", ic_from("bench")), ("bin", ic_from("bin", 2)),

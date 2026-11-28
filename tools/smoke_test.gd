@@ -37,17 +37,19 @@ func _process(_delta: float) -> bool:
 			game.start_next_day())
 		# Teste les outils
 		var bank := Vector2i(-1, -1)
-		for x in range(120, 160):
+		for x in range(80, 160):
 			if main.is_bank(Vector2i(x, 40)):
 				bank = Vector2i(x, 40)
 				break
+		print("berge test ", bank)
 		main.tool = "ponton"; main.apply_tool(bank)
 		var dig := bank + Vector2i(0, 6)
-		while not main.is_bank(dig):
+		while not main.is_bank(dig) and dig.x > 0:
 			dig.x -= 1
 		main.tool = "dig"; main.apply_tool(dig)
 		main.tool = "plant"; main.apply_tool(Vector2i(82, 40))
 		main.tool = "aerator"; main.apply_tool(Vector2i(86, 40))
+		main.tool = "clean"; main.apply_tool(bank + Vector2i(1, 0))
 		main.tool = "demolish"; main.apply_tool(Vector2i(87, 41))
 		main.tool = "fill"; main.apply_tool(dig)
 		game.buy_fish("brochet", 3, true)

@@ -396,7 +396,7 @@ func _pick_thought() -> String:
 	var options: Array = []
 	if hours_since_bite > 1.5:
 		options += ["nothing", "nothing"]
-	if Game.health < 45.0:
+	if Game.health < 45.0 or Game.trash_count > 15:
 		options += ["dirty", "dirty"]
 	if not Game.has_buvette and fished_hours > 2.0:
 		options.append("thirsty")
@@ -452,6 +452,7 @@ func leave() -> void:
 	_give_review()
 	if state == S.FISHING:
 		Game.litter(0.6)
+		main.add_trash_near(spot)
 		position = main.cell_center(spot)   # revient sur la berge avant de repartir
 	state = S.LEAVING
 	spot = Vector2i(-99, -99)
@@ -462,7 +463,7 @@ func leave() -> void:
 func satisfaction(progress := 1.0) -> Dictionary:
 	var prof: Dictionary = PROFILES[look.technique]
 	var c_catch := clampf(joy / (prof.expect * progress), 0.0, 1.0)
-	var c_clean := clampf((Game.health - 20.0) / 70.0, 0.0, 1.0)
+	var c_clean := clampf((Game.health - 20.0) / 70.0 - minf(Game.trash_count, 40) / 80.0, 0.0, 1.0)
 	var c_comfort := 0.3
 	if main.bench_near(spot if spot.x >= 0 else Vector2i((position / main.TILE).floor()), 14):
 		c_comfort += 0.2

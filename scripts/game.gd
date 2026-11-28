@@ -30,7 +30,7 @@ const DAILY_UPKEEP := 20            # entretien courant fixe, par journée
 
 ## Prix fixés par le jeu pour les constructions.
 const COSTS := {
-	"dig": 1, "fill": 1,
+	"dig": 1, "fill": 1, "clean": 2,
 	"ponton": 200, "plant": 15, "aerator": 400,
 	"bench": 40, "bin": 30, "boutique": 800, "buvette": 1500,
 }
@@ -96,7 +96,7 @@ var day: int = 1
 var hour: float = DAY_START_HOUR
 var speed: int = 1                  # 0 = pause, sinon 1, 2 ou 4
 var day_running: bool = true
-var health: float = 75.0            # santé de l'étang, de 0 à 100
+var health: float = 40.0            # santé de l'étang, de 0 à 100 (l'étang racheté est négligé)
 var pond = Pond.new()
 var stock: Dictionary = {}          # nombre de poissons par espèce (mis à jour depuis pond)
 
@@ -120,6 +120,17 @@ var has_boutique: bool = false
 var fishers_present: int = 0
 var pontons: int = 0
 
+var trash_count: int = 0           # déchets sur les berges (fournis par la carte)
+## Études piscicoles : ce que le joueur sait de ses poissons.
+const SURVEYS := {
+	"quick": {"name": "Quick survey", "desc": "A few nets for one night: shows the common species and a rough count.",
+		"cost": 80, "error": 0.4},
+	"full": {"name": "Full inventory", "desc": "Electrofishing by experts: every species, count, average and biggest size.",
+		"cost": 300, "error": 0.12},
+}
+var survey: Dictionary = {}         # dernière étude : {day, level, data: {sp: {n, avg, max}}, load}
+var known: Dictionary = {}          # espèces déjà vues au bout d'une ligne : sp -> jour
+
 var reviews: Array = []             # dernières notes (1 à 5), pour la note de l'étang
 var review_log: Array = []          # derniers avis complets, le plus récent en premier
 var report: Dictionary = {}         # bilan de la journée en cours
@@ -128,15 +139,38 @@ var history: Array = []             # bilans des journées passées
 
 func _ready() -> void:
 	I18n.setup()
-	# Le peuplement de départ : un étang de pêche ordinaire
-	for p in [["gardon", 260, 16.0], ["gardon", 120, 8.0], ["rotengle", 80, 15.0], ["ablette", 100, 10.0],
-			["breme", 35, 32.0], ["tanche", 20, 33.0], ["carpe", 16, 52.0], ["carpe", 3, 70.0],
-			["perche", 30, 20.0], ["brochet", 3, 62.0], ["anguille", 4, 60.0]]:
-		pond.add_fish(p[0], p[1], p[2], 0.25)
-	# On raconte qu'une carpe géante vit dans l'étang depuis des années...
-	pond.add_legend("carpe", 1.32)
 	_sync_stock()
 	_reset_report()
+
+
+## Chance qu'une espèce vive dans l'étang racheté, et nombre par unité d'eau (min, max).
+const WILD_POND := {
+	"gardon": [1.0, 4.0, 9.0], "rotengle": [0.6, 1.0, 4.0], "ablette": [0.5, 1.0, 5.0],
+	"breme": [0.45, 0.3, 1.2], "carassin": [0.5, 0.5, 2.5], "tanche": [0.4, 0.2, 0.8],
+	"carpe": [0.65, 0.1, 0.5], "perche": [0.7, 0.4, 1.5], "brochet": [0.35, 0.05, 0.15],
+	"sandre": [0.12, 0.05, 0.15], "blackbass": [0.08, 0.1, 0.3], "silure": [0.06, 0.03, 0.06],
+	"anguille": [0.5, 0.1, 0.25],
+}
+
+
+## Peuple l'étang de départ au hasard : le joueur ne sait pas ce qu'il contient.
+## Appelé par la carte une fois l'étang creusé (on connaît alors sa taille).
+func init_pond() -> void:
+	var units := water_units()
+	for sp in WILD_POND:
+		var w: Array = WILD_POND[sp]
+		if randf() > w[0]:
+			continue
+		var n := maxi(1, int(round(units * randf_range(w[1], w[2]))))
+		var info: Dictionary = SPECIES[sp]
+		var cap: float = info.linf * Pond.size_scale(sp, units)
+		# Un mélange de jeunes et d'adultes de tailles variées
+		for k in n:
+			var l := randf_range(info.fry_len, cap * 0.95)
+			pond.add_fish(sp, 1, l, 0.0)
+	pond.recount_all()
+	_sync_stock()
+	report.stock_start = stock.duplicate()
 
 
 func _process(delta: float) -> void:
@@ -307,8 +341,49 @@ func try_catch(hours: float, target: Dictionary) -> Dictionary:
 
 
 ## Le poisson pris est gardé (retiré de l'étang) ou relâché.
+## Commande une étude piscicole. Le résultat est une estimation, pas le compte exact.
+func do_survey(level: String) -> bool:
+	var info: Dictionary = SURVEYS[level]
+	if not can_afford(info.cost):
+		notify.emit(tr("Not enough money for this survey."), Color(1, 0.5, 0.4))
+		return false
+	spend(info.cost, "etude")
+	var data := {}
+	for sp in SPECIES_ORDER:
+		var st: Dictionary = pond.stats(sp)
+		if st.count == 0:
+			continue
+		# Une espèce rare peut passer entre les mailles du filet
+		var detect := 1.0 - exp(-st.count / (12.0 if level == "quick" else 2.0))
+		if randf() > detect:
+			continue
+		var est := float(st.count) * randf_range(1.0 - info.error, 1.0 + info.error)
+		var entry := {"n": maxi(1, int(round(est)))}
+		if level == "full":
+			entry.avg = st.avg
+			entry.max = st.max
+		data[sp] = entry
+		if not known.has(sp):
+			known[sp] = day
+	var units := maxf(water_units(), 1.0)
+	survey = {"day": day, "level": level, "data": data,
+		"load": pond.biomass_kg(true) / maxf(pond.food_capacity_kg(units, health, plants, aerators), 1.0)}
+	notify.emit(tr("Survey done: %d species found. See Management > Pond.") % data.size(), Color(0.7, 0.9, 1))
+	stats_changed.emit()
+	return true
+
+
+## Estimation du nombre de poissons d'une espèce : -1 si inconnu.
+func estimate(sp: String) -> int:
+	if survey.is_empty() or not survey.data.has(sp):
+		return -1
+	return survey.data[sp].n
+
+
 func register_catch(c: Dictionary, kept: bool, who: String) -> Dictionary:
 	report.catches += 1
+	if not known.has(c.sp):
+		known[c.sp] = day
 	var res := {"record": false, "legend": Pond.is_legend(c.sp, c.l)}
 	res.record = pond.note_record(c.sp, c.l, who, day)
 	if res.legend:
@@ -507,7 +582,17 @@ func _simulate_ecology() -> void:
 	var night: Dictionary = pond.simulate_night(month_index(next_day), first, water_units(), health,
 		plants, aerators, cover)
 	_sync_stock()
+	# On ne parle que des espèces que le joueur connaît déjà
 	var events: Array = night.events.duplicate()
+	for sp in night.born:
+		if known.has(sp):
+			events.append(tr("The %s spawned this spring.") % tr(SPECIES[sp].name).to_lower())
+	for sp in night.crowded:
+		if known.has(sp):
+			events.append(tr("%s: the pond is overcrowded, no young survived.") % tr(SPECIES[sp].name))
+	for sp in night.hungry:
+		if known.has(sp):
+			events.append(tr("Not enough fish to hunt for the %s.") % tr(SPECIES[sp].name).to_lower())
 	report.born = night.born
 	report.eaten = night.eaten
 	report.died = night.died
@@ -517,6 +602,8 @@ func _simulate_ecology() -> void:
 	var change := 1.0
 	if staff.agent:
 		change += 9.0
+	# Les déchets laissés sur les berges salissent l'eau
+	change -= minf(trash_count, 60) * 0.05
 	change += minf(plants, 24) * 0.2
 	if aerators > 0:
 		change += 4.0
