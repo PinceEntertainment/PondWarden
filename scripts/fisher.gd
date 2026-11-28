@@ -576,10 +576,12 @@ func _draw() -> void:
 	# Lignes : deux cannes posées pour le carpiste, une ligne qui va et vient au leurre
 	var lines := [0.0]
 	if look.technique == "carpe":
-		lines = [-0.35, 0.35]
+		lines = [-0.6, 0.6]
 	for spread in lines:
 		var dir := d.rotated(spread)
 		var hand := Vector2(2, -3)
+		if look.technique == "carpe":
+			hand += side * signf(spread) * 4.0     # deux cannes posées bien écartées
 		var tip := hand + dir * 6.0
 		var reach := 13.0
 		if look.technique == "leurre":

@@ -25,7 +25,7 @@ const RAINCOAT := Color(0.91, 0.78, 0.20)
 const TECHNIQUES := {
 	"coup": ["none", "bucket", "chair"],
 	"feeder": ["cooler", "bucket", "chair"],
-	"carpe": ["umbrella", "chair"],
+	"carpe": ["chair", "cooler"],
 	"leurre": ["none", "none"],
 }
 
@@ -62,7 +62,7 @@ static func regulars() -> Dictionary:
 		"carpiste": {"name": "Kévin", "role": TranslationServer.translate("the carp angler"),
 			"look": {"skin": SKINS[1], "hair": HAIRS[0], "hat": "cap", "hat_color": Color(0.30, 0.36, 0.20),
 				"jacket": "plain", "jacket_color": Color(0.24, 0.32, 0.18), "pants": Color(0.30, 0.36, 0.20),
-				"technique": "carpe", "accessory": "umbrella", "kid": false}},
+				"technique": "carpe", "accessory": "chair", "kid": false}},
 		"braconnier": {"name": TranslationServer.translate("The poacher"), "role": TranslationServer.translate("fishing without a license"),
 			"look": {"skin": SKINS[2], "hair": HAIRS[0], "hat": "bonnet", "hat_color": Color(0.12, 0.12, 0.14),
 				"jacket": "plain", "jacket_color": Color(0.18, 0.18, 0.20), "pants": Color(0.15, 0.15, 0.17),
@@ -142,16 +142,10 @@ static func draw_person(ci: CanvasItem, look: Dictionary, o: Vector2) -> void:
 			_px(ci, o, 4, 2, 1, 1, look.hair)
 
 
-## Accessoire posé derrière le pêcheur (parapluie, chaise) : à dessiner avant lui.
+## Accessoire posé derrière le pêcheur (chaise) : à dessiner avant lui.
 ## `back` pointe vers la berge, `side` sur le côté.
 static func draw_accessory_behind(ci: CanvasItem, look: Dictionary, base: Vector2, back: Vector2, side: Vector2) -> void:
 	match look.accessory:
-		"umbrella":
-			# Grand parapluie vert du carpiste, ouvert derrière lui
-			var c := base + back * 5.0
-			ci.draw_circle(c, 6.5, Color(0.16, 0.30, 0.16))
-			ci.draw_circle(c - Vector2(1, 1), 5.0, Color(0.22, 0.40, 0.20))
-			ci.draw_rect(Rect2(c.floor(), Vector2(1, 1)), Color(0.12, 0.2, 0.12))
 		"chair":
 			var c2 := (base + back * 1.5 - Vector2(3, 1)).floor()
 			ci.draw_rect(Rect2(c2, Vector2(6, 4)), Color(0.20, 0.38, 0.25))

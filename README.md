@@ -77,7 +77,7 @@ déjà (espèces et nombre tirés au hasard à chaque partie), mais **personne n
   leurs attentes. Certains trichent : sans licence, poisson gardé en no kill, quota dépassé, anguille gardée.
   Seul le **garde-pêche** les attrape et encaisse les amendes (50 à 150 $). Brochet, sandre et black-bass ont une
   taille légale : en dessous, il faut relâcher.
-- **Les habitués** ont toujours la même tenue : Papi Marcel (le matin), Kévin le carpiste (le soir, gros parapluie),
+- **Les habitués** ont toujours la même tenue : Papi Marcel (le matin), Kévin le carpiste (le soir, deux cannes posées),
   Léo l'apprenti, Sophie la compétitrice (débloquée à 4 étoiles) et le braconnier (bonnet noir, ne paie jamais).
 - **La note** (étoile en haut) est la moyenne des avis des 30 derniers pêcheurs. Chaque avis dépend des prises,
   de la propreté, du confort et du prix, avec des priorités différentes selon la technique. Elle attire plus ou
