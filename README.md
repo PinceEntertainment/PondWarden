@@ -88,7 +88,8 @@ déjà (espèces et nombre tirés au hasard à chaque partie), mais **personne n
 - **Les visiteurs** : environ 14 par jour pour un étang à 3 étoiles en été, plus ou moins selon la note, le prix
   de la licence la moins chère et la saison (peu en hiver). Ils arrivent surtout le matin et en début d'après-midi.
 
-Raccourcis : **Espace** = pause, **1 / 2 / 3** = vitesse x1 / x2 / x4, **G** = gestion, **R** = tourner la construction (banc, poubelle, boutique, buvette...), **Échap** = fermer la fenêtre
+Raccourcis : **Espace** = pause, **1 / 2 / 3** = vitesse x1 / x2 / x4, **G** = gestion, **R** = tourner la construction (banc, poubelle, boutique, buvette...), **molette** = zoomer / dézoomer
+(jusqu'à x2,5), **clic molette maintenu**, **flèches** ou **ZQSD** = déplacer la vue quand on a zoomé, **Échap** = fermer la fenêtre
 ouverte, **clic droit** = revenir à l'outil Observer.
 
 ## Modifier l'équilibrage

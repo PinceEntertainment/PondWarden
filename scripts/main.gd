@@ -43,6 +43,10 @@ const GuardScene := preload("res://scripts/guard.gd")
 var tiles: PackedInt32Array
 var variants: PackedInt32Array        # variante d'herbe pour chaque case
 var objects: Dictionary = {}          # ancre (Vector2i) -> "ponton" | "plant" | "aerator"
+var camera: Camera2D
+var panning := false                  # clic molette maintenu : on fait glisser la vue
+const ZOOM_MIN := 1.0                 # vue d'ensemble (toute la carte)
+const ZOOM_MAX := 2.5
 var rots: Dictionary = {}             # ancre -> rotation (0 à 3, quarts de tour)
 var place_rot := 0                    # rotation choisie pour la prochaine construction (touche R)
 var occ: Dictionary = {}              # case occupée (Vector2i) -> ancre de la construction
@@ -117,6 +121,15 @@ func _ready() -> void:
 	# Ambiance : une teinte qui suit l'heure et un léger assombrissement des bords
 	tint = CanvasModulate.new()
 	add_child(tint)
+	# Caméra : molette = zoom vers la souris, clic molette ou flèches = se déplacer
+	camera = Camera2D.new()
+	camera.position = Vector2(W * TILE, H * TILE) / 2.0
+	camera.limit_left = 0
+	camera.limit_top = 0
+	camera.limit_right = W * TILE
+	camera.limit_bottom = H * TILE
+	add_child(camera)
+	camera.make_current()
 	var vignette := Sprite2D.new()
 	var grad := Gradient.new()
 	grad.set_color(0, Color(0, 0, 0, 0))
@@ -669,7 +682,28 @@ func _mouse_cell() -> Vector2i:
 	return Vector2i((get_global_mouse_position() / TILE).floor())
 
 
+## Zoom de la caméra en gardant le point sous la souris au même endroit.
+func zoom_camera(factor: float, at_screen: Vector2) -> void:
+	var off := at_screen - get_viewport_rect().size / 2.0
+	var before := camera.position + off / camera.zoom.x     # point du monde sous la souris
+	var z := clampf(camera.zoom.x * factor, ZOOM_MIN, ZOOM_MAX)
+	camera.zoom = Vector2(z, z)
+	camera.position = before - off / z
+	_clamp_camera()
+
+
+## Garde le centre de la caméra dans la carte (les limites seules laissent la position dériver).
+func _clamp_camera() -> void:
+	var half := get_viewport_rect().size / camera.zoom / 2.0
+	var size := Vector2(W * TILE, H * TILE)
+	camera.position.x = clampf(camera.position.x, half.x, maxf(half.x, size.x - half.x))
+	camera.position.y = clampf(camera.position.y, half.y, maxf(half.y, size.y - half.y))
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and panning:
+		camera.position -= event.relative / camera.zoom
+		_clamp_camera()
 	if event is InputEventMouseMotion:
 		var c := _mouse_cell()
 		if c != hover_cell:
@@ -689,6 +723,12 @@ func _unhandled_input(event: InputEvent) -> void:
 					apply_tool(_mouse_cell())
 		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 			set_tool("observe")
+		elif event.button_index == MOUSE_BUTTON_MIDDLE:
+			panning = event.pressed
+		elif event.button_index == MOUSE_BUTTON_WHEEL_UP and event.pressed:
+			zoom_camera(1.15, event.position)
+		elif event.button_index == MOUSE_BUTTON_WHEEL_DOWN and event.pressed:
+			zoom_camera(1.0 / 1.15, event.position)
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
 			KEY_SPACE:
@@ -808,6 +848,19 @@ func _update_tint() -> void:
 
 func _process(delta: float) -> void:
 	_update_tint()
+	# Flèches ou ZQSD/WASD pour déplacer la vue quand on a zoomé
+	var move := Vector2.ZERO
+	if Input.is_physical_key_pressed(KEY_LEFT) or Input.is_physical_key_pressed(KEY_A):
+		move.x -= 1
+	if Input.is_physical_key_pressed(KEY_RIGHT) or Input.is_physical_key_pressed(KEY_D):
+		move.x += 1
+	if Input.is_physical_key_pressed(KEY_UP) or Input.is_physical_key_pressed(KEY_W):
+		move.y -= 1
+	if Input.is_physical_key_pressed(KEY_DOWN) or Input.is_physical_key_pressed(KEY_S):
+		move.y += 1
+	if move != Vector2.ZERO and camera.zoom.x > ZOOM_MIN:
+		camera.position += move.normalized() * 220.0 * delta / camera.zoom.x
+		_clamp_camera()
 	var gd := Game.game_delta(delta)
 	if gd <= 0.0:
 		return

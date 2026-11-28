@@ -1043,7 +1043,7 @@ func _build_help_panel(root: Control) -> void:
 		+ tr("• [b]Pond health[/b]: drops with litter. A groundskeeper, bins, plants and an aerator protect it.\n") \
 		+ tr("• [b]Rating[/b]: average of the reviews. The higher it goes, the more people come, and it unlocks content.\n") \
 		+ tr("• One day = one report. 4 days = one month, 48 = one fishing season.\n\n") \
-		+ tr("Shortcuts: Space = pause, 1/2/3 = speed, G = manage, R = rotate, Esc = close, right click = cancel tool.")
+		+ tr("Shortcuts: Space = pause, 1/2/3 = speed, G = manage, R = rotate, mouse wheel = zoom, middle click or arrows = move the view, Esc = close, right click = cancel tool.")
 	vb.add_child(rt)
 	var b := Button.new()
 	b.text = tr("Let's go!")
