@@ -55,59 +55,52 @@ def save(img, name):
     img.save(os.path.join(OUT, name + ".png"))
 
 
-# ---------------------------------------------------------------- terrain
+# ---------------------------------------------------------------- terrain (cases de 8 x 8)
 for v in range(3):
-    g = new(16, 16, hexc("5a9e3c"))
-    speckle(g, [hexc("4e8f33"), hexc("67ad45"), hexc("4e8f33")], 26, 10 + v)
+    g = new(8, 8, hexc("5a9e3c"))
+    speckle(g, [hexc("4e8f33"), hexc("67ad45"), hexc("4e8f33")], 7, 10 + v)
     rnd = random.Random(50 + v)
-    for _ in range(3):  # petites touffes d'herbe
-        x, y = rnd.randrange(1, 15), rnd.randrange(2, 15)
-        px(g, x, y, hexc("74bb50"))
-        px(g, x, y - 1, hexc("74bb50"))
+    x, y = rnd.randrange(1, 7), rnd.randrange(2, 7)
+    px(g, x, y, hexc("74bb50"))
+    px(g, x, y - 1, hexc("74bb50"))
     if v == 2:  # une fleur
-        px(g, 7, 7, hexc("f2e27a"))
-        px(g, 11, 12, hexc("e98bb8"))
+        px(g, 5, 2, hexc("f2e27a") if v == 2 else hexc("e98bb8"))
     save(g, "grass_%d" % v)
 
-bank = new(16, 16, hexc("c9a66b"))
-speckle(bank, [hexc("b8945a"), hexc("d8b87e"), hexc("a98650")], 40, 3)
+bank = new(8, 8, hexc("c9a66b"))
+speckle(bank, [hexc("b8945a"), hexc("d8b87e"), hexc("a98650")], 10, 3)
 save(bank, "bank")
 
-path = new(16, 16, hexc("a87a4a"))
-speckle(path, [hexc("97693c"), hexc("b98b58"), hexc("8a5f35")], 40, 4)
+path = new(8, 8, hexc("a87a4a"))
+speckle(path, [hexc("97693c"), hexc("b98b58"), hexc("8a5f35")], 10, 4)
 save(path, "path")
 
-water = new(16, 16, hexc("2c6496"))
-speckle(water, [hexc("285b8a"), hexc("336fa5")], 30, 5)
-px(water, 4, 5, hexc("4d8cc2"))
-px(water, 5, 5, hexc("4d8cc2"))
-px(water, 11, 11, hexc("4d8cc2"))
-px(water, 12, 11, hexc("4d8cc2"))
+water = new(8, 8, hexc("2c6496"))
+speckle(water, [hexc("285b8a"), hexc("336fa5")], 8, 5)
 save(water, "water")
 
-shallow = new(16, 16, hexc("3f86b8"))
-speckle(shallow, [hexc("3a7cac"), hexc("4b93c4")], 30, 6)
-px(shallow, 8, 3, hexc("7fb8dd"))
-px(shallow, 9, 3, hexc("7fb8dd"))
+shallow = new(8, 8, hexc("3f86b8"))
+speckle(shallow, [hexc("3a7cac"), hexc("4b93c4")], 8, 6)
 save(shallow, "water_shallow")
 
 # ---------------------------------------------------------------- décor
+# Un arbre occupe 2 x 2 cases (16 x 16 pixels)
 tree = new(16, 16)
 disc(tree, 8.5, 10, 6, (20, 50, 20, 90))            # ombre
 disc(tree, 8, 8, 6.5, hexc("2f6b2a"))
 disc(tree, 7, 7, 5, hexc("3f8a35"))
 disc(tree, 6, 6, 2.5, hexc("5aa84a"))
-speckle(tree, [hexc("2f6b2a")], 0, 7)
 save(tree, "tree")
 
-# Ponton : orienté vers le HAUT (l'eau est au-dessus). Le jeu le tourne.
-ponton = new(16, 16)
+# Ponton : 8 x 16, orienté vers le HAUT. La moitié basse est sur la berge,
+# la moitié haute avance sur l'eau. Le jeu le tourne vers l'eau.
+ponton = new(8, 16)
 for j in range(0, 16):
-    c = hexc("8a5a2e") if j % 4 == 3 else hexc("a8743f")
-    rect(ponton, 3, j, 10, 1, c)
-rect(ponton, 3, 0, 1, 16, hexc("6e4522"))
-rect(ponton, 12, 0, 1, 16, hexc("6e4522"))
-for (x, y) in [(3, 0), (12, 0), (3, 15), (12, 15)]:
+    c = hexc("8a5a2e") if j % 3 == 2 else hexc("a8743f")
+    rect(ponton, 1, j, 6, 1, c)
+rect(ponton, 1, 0, 1, 16, hexc("6e4522"))
+rect(ponton, 6, 0, 1, 16, hexc("6e4522"))
+for (x, y) in [(1, 0), (6, 0), (1, 7), (6, 7)]:
     px(ponton, x, y, hexc("4a2e16"))
 save(ponton, "ponton")
 
@@ -128,23 +121,20 @@ for i, x in enumerate(range(16, 32, 2)):            # « écriture »
     rect(acc, x, 2, 1, 3, hexc("5a3a1e"))
 save(acc, "accueil")
 
-plant = new(16, 16)
-disc(plant, 5, 5, 3.2, hexc("3d8f3a"))
-disc(plant, 11, 10, 3.6, hexc("4fa346"))
-disc(plant, 4, 12, 2.4, hexc("3d8f3a"))
-px(plant, 5, 5, hexc("2c6496"))
+plant = new(8, 8)
+disc(plant, 3, 3, 2.2, hexc("3d8f3a"))
+disc(plant, 5.5, 5.5, 2.2, hexc("4fa346"))
+px(plant, 3, 3, hexc("2c6496"))
 px(plant, 6, 5, hexc("2c6496"))
-px(plant, 11, 10, hexc("2c6496"))
-px(plant, 12, 10, hexc("2c6496"))
-disc(plant, 11.5, 9.5, 1.3, hexc("f2a6c8"))
-px(plant, 11, 9, hexc("fff0f6"))
+px(plant, 5, 5, hexc("f2a6c8"))
+px(plant, 5, 4, hexc("fff0f6"))
 save(plant, "plant")
 
-aer = new(16, 16)
-for (x, y, r) in [(8, 8, 3.3), (4, 5, 1.3), (12, 5, 1.0), (11, 12, 1.4), (4, 11, 1.0)]:
-    disc(aer, x, y, r, hexc("cfe8f6"))
-disc(aer, 8, 8, 2.0, hexc("8fc4e4"))
-px(aer, 8, 8, hexc("ffffff"))
+aer = new(8, 8)
+disc(aer, 4, 4, 2.2, hexc("cfe8f6"))
+disc(aer, 4, 4, 1.2, hexc("8fc4e4"))
+px(aer, 1, 1, hexc("cfe8f6"))
+px(aer, 6, 6, hexc("cfe8f6"))
 save(aer, "aerator")
 
 # ---------------------------------------------------------------- pêcheurs (8 x 12, vus du dessus)
@@ -230,18 +220,19 @@ def ic_fill(i):  # tas de terre
 
 def ic_ponton(i):
     p = Image.open(os.path.join(OUT, "ponton.png"))
-    i.paste(p, (0, 0), p)
-    rect(i, 0, 0, 16, 5, hexc("3f86b8"))
+    rect(i, 1, 0, 14, 8, hexc("3f86b8"))
+    rect(i, 1, 8, 14, 8, hexc("c9a66b"))
+    i.paste(p, (4, 0), p)
 
 
 def ic_plant(i):
-    p = Image.open(os.path.join(OUT, "plant.png"))
+    p = Image.open(os.path.join(OUT, "plant.png")).resize((16, 16), Image.NEAREST)
     rect(i, 1, 1, 14, 14, hexc("2c6496"))
     i.paste(p, (0, 0), p)
 
 
 def ic_aer(i):
-    p = Image.open(os.path.join(OUT, "aerator.png"))
+    p = Image.open(os.path.join(OUT, "aerator.png")).resize((16, 16), Image.NEAREST)
     rect(i, 1, 1, 14, 14, hexc("2c6496"))
     i.paste(p, (0, 0), p)
 

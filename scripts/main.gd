@@ -1,33 +1,35 @@
 extends Node2D
 ## La carte : grille de cases, étang, constructions et arrivée des pêcheurs.
 ##
-## Le terrain est dessiné case par case dans _draw(). Les poissons, les
-## constructions et les pêcheurs sont dessinés par des nœuds enfants.
+## Le terrain est dessiné case par case dans _draw(). La vie de l'étang
+## (remous, bulles), les constructions et les pêcheurs sont dessinés par des
+## nœuds enfants.
 
-const TILE := 16
-const W := 40
-const H := 23
+const TILE := 8          # taille d'une case en pixels
+const W := 80            # largeur de la carte, en cases
+const H := 46            # hauteur de la carte, en cases
 
 enum T { GRASS, WATER, PATH, TREE }
 
 const FisherScene := preload("res://scripts/fisher.gd")
-const FishLayer := preload("res://scripts/fish_layer.gd")
+const WaterLife := preload("res://scripts/water_life.gd")
 const BuildLayer := preload("res://scripts/build_layer.gd")
 const Hud := preload("res://scripts/hud.gd")
 
 var tiles: PackedInt32Array
 var variants: PackedInt32Array        # variante d'herbe pour chaque case
 var objects: Dictionary = {}          # Vector2i -> "ponton" | "plant" | "aerator"
-var accueil_rect := Rect2i(3, 15, 3, 2)
-var accueil_door := Vector2i(4, 17)
-var entrance := Vector2i(4, 22)
+var trees: Array = []                 # coin haut-gauche de chaque arbre (2 x 2 cases)
+var accueil_rect := Rect2i(6, 30, 6, 4)
+var accueil_door := Vector2i(9, 34)
+var entrance := Vector2i(9, H - 1)
 
 var tool: String = "observe"
 var hover_cell := Vector2i(-1, -1)
 var arrival_acc := 0.0
 
 var astar := AStarGrid2D.new()
-var fish_layer: Node2D
+var water_life: Node2D
 var build_layer: Node2D
 var fisher_root: Node2D
 var overlay: Node2D
@@ -44,9 +46,9 @@ func _ready() -> void:
 
 	_generate_map()
 
-	fish_layer = FishLayer.new()
-	fish_layer.main = self
-	add_child(fish_layer)
+	water_life = WaterLife.new()
+	water_life.main = self
+	add_child(water_life)
 	build_layer = BuildLayer.new()
 	build_layer.main = self
 	add_child(build_layer)
@@ -100,6 +102,10 @@ func in_accueil(c: Vector2i) -> bool:
 const DIRS := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 
 
+const DIRS8 := [Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1),
+	Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1)]
+
+
 ## Une case de terre est une « berge » si elle touche l'eau (haut, bas, gauche, droite).
 func is_bank(c: Vector2i) -> bool:
 	if not is_land(c):
@@ -130,36 +136,58 @@ func _generate_map() -> void:
 	for y in H:
 		for x in W:
 			var c := Vector2i(x, y)
-			var t := T.GRASS
-			# Bordure d'arbres (en haut, sous la barre de ressources, et sur les côtés)
-			if y <= 1 or x <= 0 or x >= W - 1:
-				t = T.TREE
-			elif (y <= 2 or x <= 1 or x >= W - 2) and rng.randf() < 0.6:
-				t = T.TREE
-			set_tile(c, t)
+			set_tile(c, T.GRASS)
 			variants[idx(c)] = rng.randi_range(0, 2) if rng.randf() < 0.35 else 0
-	# Quelques arbres isolés
-	for p in [Vector2i(8, 5), Vector2i(31, 6), Vector2i(33, 15), Vector2i(10, 12), Vector2i(27, 17)]:
-		set_tile(p, T.TREE)
-	# Petit étang ovale au centre
-	var center := Vector2(20.0, 10.0)
+	# Petit étang aux bords irréguliers, au centre
+	var center := Vector2(40.0, 19.0)
 	for y in H:
 		for x in W:
-			var d := Vector2((x - center.x) / 5.2, (y - center.y) / 3.3)
-			if d.length() <= 1.0:
+			var v := Vector2((x + 0.5 - center.x) / 11.0, (y + 0.5 - center.y) / 6.5)
+			var ang := v.angle()
+			var radius := 1.0 + 0.10 * sin(ang * 3.0 + 1.0) + 0.06 * sin(ang * 5.0 + 2.0)
+			if v.length() <= radius:
 				set_tile(Vector2i(x, y), T.WATER)
-	# Chemin depuis l'entrée (en bas) jusqu'à l'accueil
+	# Chemin depuis l'entrée (en bas) jusqu'à l'accueil, puis vers l'étang
 	for y in range(accueil_door.y, H):
 		set_tile(Vector2i(entrance.x, y), T.PATH)
-	for x in range(entrance.x, 14):
+	for x in range(entrance.x, 30):
 		set_tile(Vector2i(x, accueil_door.y), T.PATH)
-	for r in accueil_rect.size.y:
-		for q in accueil_rect.size.x:
-			set_tile(accueil_rect.position + Vector2i(q, r), T.GRASS)
-	# Deux pontons de départ
-	for c in [Vector2i(20, 14), Vector2i(14, 10)]:
+	# Arbres (2 x 2 cases) : bordure de la carte et quelques arbres isolés
+	for ay in range(2, H - 1, 2):
+		for ax in range(0, W - 1, 2):
+			var border := ay <= 5 or ax <= 3 or ax >= W - 5 or ay >= H - 4
+			if border and rng.randf() < 0.9:
+				_try_add_tree(Vector2i(ax, ay))
+			elif not border and rng.randf() < 0.025:
+				_try_add_tree(Vector2i(ax + rng.randi_range(0, 1), ay + rng.randi_range(0, 1)))
+	# Deux pontons de départ : au sud et à l'ouest de l'étang
+	for start in [[Vector2i(40, 19), Vector2i(0, 1)], [Vector2i(40, 19), Vector2i(-1, 0)]]:
+		var c: Vector2i = start[0]
+		while is_water(c):
+			c += start[1]
 		if is_bank(c):
 			objects[c] = "ponton"
+
+
+## Ajoute un arbre si les 4 cases sont de l'herbe libre, loin de l'eau et de l'accueil.
+func _try_add_tree(a: Vector2i) -> void:
+	var zone := Rect2i(a - Vector2i(1, 1), Vector2i(4, 4))
+	for y in range(zone.position.y, zone.end.y):
+		for x in range(zone.position.x, zone.end.x):
+			var c := Vector2i(x, y)
+			if in_map(c) and (tile(c) == T.WATER or tile(c) == T.PATH or in_accueil(c)):
+				return
+	if accueil_rect.grow(2).intersects(Rect2i(a, Vector2i(2, 2))):
+		return
+	for dy in 2:
+		for dx in 2:
+			var c := a + Vector2i(dx, dy)
+			if not in_map(c) or tile(c) != T.GRASS:
+				return
+	for dy in 2:
+		for dx in 2:
+			set_tile(a + Vector2i(dx, dy), T.TREE)
+	trees.append(a)
 
 
 ## Recalcule tout ce qui dépend de la carte après une modification.
@@ -196,7 +224,7 @@ func _refresh_world() -> void:
 	Game.stats_changed.emit()
 	queue_redraw()
 	build_layer.queue_redraw()
-	fish_layer.on_map_changed()
+	water_life.on_map_changed()
 
 
 func find_path(from: Vector2i, to: Vector2i) -> PackedVector2Array:
@@ -214,17 +242,25 @@ func _draw() -> void:
 			match tile(c):
 				T.WATER:
 					var edge := false
-					for d in DIRS:
-						if is_land(c + d):
+					for d in DIRS8:
+						if in_map(c + d) and is_land(c + d):
 							edge = true
 					draw_texture(tex.water_shallow if edge else tex.water, pos)
 				T.PATH:
 					draw_texture(tex.path, pos)
 				_:
-					if is_bank(c):
+					if _near_water(c):
 						draw_texture(tex.bank, pos)
 					else:
 						draw_texture(tex["grass_%d" % variants[idx(c)]], pos)
+
+
+## Pour le dessin : une case de terre qui touche l'eau, même en diagonale.
+func _near_water(c: Vector2i) -> bool:
+	for d in DIRS8:
+		if is_water(c + d):
+			return true
+	return false
 
 
 # ------------------------------------------------------------------ outils
@@ -242,14 +278,14 @@ func check_tool(c: Vector2i) -> String:
 				reason = "Creuse sur de l'herbe libre"
 			elif not is_bank(c):
 				reason = "L'étang s'agrandit à partir de la berge"
-			elif c.y >= H - 2 or c.y <= 2 or c.x <= 1 or c.x >= W - 2:
+			elif c.y >= H - 4 or c.y <= 4 or c.x <= 3 or c.x >= W - 4:
 				reason = "Trop près du bord"
 		"fill":
 			if not is_water(c):
 				reason = "Remblaie une case d'eau"
 			elif objects.has(c):
 				reason = "Retire d'abord ce qui est posé dessus"
-			elif Game.water_tiles <= 6:
+			elif Game.water_tiles <= 24:
 				reason = "L'étang ne peut pas être plus petit"
 			else:
 				for d in DIRS:
@@ -410,4 +446,4 @@ func _on_day_ended(_report: Dictionary) -> void:
 
 
 func _on_day_started() -> void:
-	fish_layer.on_map_changed()
+	water_life.on_map_changed()

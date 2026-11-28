@@ -23,30 +23,33 @@ const DEFAULT_LICENSE := 10
 const KEEP_CHANCE := 0.35           # chance qu'un pêcheur garde un poisson pris
 
 const COSTS := {
-	"dig": 25,
-	"fill": 15,
+	"dig": 8,
+	"fill": 5,
 	"ponton": 150,
-	"plant": 40,
+	"plant": 15,
 	"aerator": 400,
 }
+
+## Une « unité d'eau » = 4 cases de 8 pixels. Les capacités des espèces
+## sont données par unité d'eau.
+const CELLS_PER_UNIT := 4.0
 
 ## Les espèces du prototype.
 ##  price    : prix d'achat d'un poisson pour rempoissonner
 ##  batch    : nombre de poissons achetés par clic
 ##  repro    : croissance par journée quand il reste de la place
-##  capacity : nombre de poissons qu'une case d'eau peut nourrir
+##  capacity : nombre de poissons qu'une unité d'eau (4 cases) peut nourrir
 ##  value    : plaisir procuré au pêcheur quand il en prend un
 ##  catch    : facilité à être pris (par poisson)
-##  per_sprite : combien de poissons représente un sprite à l'écran
 const SPECIES := {
 	"gardon": {"name": "Gardon", "price": 1, "batch": 20, "repro": 0.10, "capacity": 6.0,
-		"value": 1.0, "catch": 1.0, "per_sprite": 5},
+		"value": 1.0, "catch": 1.0},
 	"tanche": {"name": "Tanche", "price": 4, "batch": 5, "repro": 0.05, "capacity": 1.5,
-		"value": 2.0, "catch": 0.9, "per_sprite": 2},
+		"value": 2.0, "catch": 0.9},
 	"perche": {"name": "Perche", "price": 3, "batch": 5, "repro": 0.06, "capacity": 1.2,
-		"value": 2.0, "catch": 1.3, "per_sprite": 2},
+		"value": 2.0, "catch": 1.3},
 	"carpe": {"name": "Carpe", "price": 15, "batch": 1, "repro": 0.03, "capacity": 0.6,
-		"value": 5.0, "catch": 0.7, "per_sprite": 1},
+		"value": 5.0, "catch": 0.7},
 }
 const SPECIES_ORDER := ["gardon", "tanche", "perche", "carpe"]
 
@@ -115,6 +118,10 @@ func earn(amount: int, category: String) -> void:
 
 
 # ------------------------------------------------------------------ poissons
+func water_units() -> float:
+	return water_tiles / CELLS_PER_UNIT
+
+
 func total_fish() -> float:
 	var t := 0.0
 	for sp in SPECIES_ORDER:
@@ -139,7 +146,7 @@ func buy_fish(sp: String) -> bool:
 func try_catch(hours: float) -> String:
 	if water_tiles <= 0:
 		return ""
-	var density := total_fish() / float(water_tiles)
+	var density := total_fish() / water_units()
 	# Probabilité de touche par heure : dépend du nombre de poissons par case
 	# et de la santé de l'eau.
 	var per_hour := clampf(0.12 + density * 0.35, 0.0, 1.5) * (0.4 + health / 166.0)
@@ -236,7 +243,7 @@ func start_next_day() -> void:
 ## Évolution de l'étang pendant la nuit : reproduction, prédation, santé.
 func _simulate_ecology() -> void:
 	var events: Array = []
-	var w := float(maxi(water_tiles, 1))
+	var w := maxf(water_units(), 1.0)
 	var health_factor := 0.4 + health / 100.0 * 0.8
 
 	# Charge totale : somme des poissons rapportée à ce que l'étang peut nourrir
@@ -265,7 +272,7 @@ func _simulate_ecology() -> void:
 	var change := 1.0
 	if cleaner_hired:
 		change += 9.0
-	change += minf(plants, 6) * 0.8
+	change += minf(plants, 24) * 0.2
 	if aerators > 0:
 		change += 4.0
 	if load > 1.2:

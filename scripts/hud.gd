@@ -259,7 +259,7 @@ func _describe_cell(c: Vector2i) -> String:
 			"aerator":
 				return "Aérateur"
 	if main.is_water(c):
-		return "Eau : %d poissons dans l'étang (%d cases)" % [int(Game.total_fish()), Game.water_tiles]
+		return "Eau : environ %d poissons dans l'étang (%d cases)" % [int(Game.total_fish()), Game.water_tiles]
 	if main.tile(c) == main.T.TREE:
 		return "Arbre"
 	if main.is_bank(c):

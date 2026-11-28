@@ -29,6 +29,8 @@ Toi, tu fixes le prix, tu construis des pontons, tu rempoissonnes et tu surveill
   - *Ponton* : un poste de pêche, sur la berge. **Un pêcheur par ponton** : pas de ponton libre = client perdu.
   - *Plantes* et *Aérateur* : améliorent la santé de l'eau chaque nuit.
   - *Démolir* : rembourse la moitié du prix.
+- **Les poissons ne se voient pas** : leur présence se devine aux ronds dans l'eau, aux bulles (carpes, tanches)
+  et aux éclaboussures (perches qui chassent). Plus il y a de poissons, plus l'eau s'anime.
 - **Gestion** : prix de la licence, achat de poissons (gardon, tanche, perche, carpe), agent d'entretien.
 - **Santé de l'étang** (jauge verte) : baisse avec les déchets des pêcheurs et la surpopulation de poissons.
   Sous 30 %, des poissons meurent.
@@ -51,7 +53,7 @@ sont regroupées en haut du fichier `scripts/game.gd`. Change un nombre, relance
 | `scripts/game.gd` | État de la partie : argent, temps, stock de poissons, santé, note, bilan, simulation de la nuit |
 | `scripts/main.gd` | La carte en grille, les outils de construction, l'arrivée des pêcheurs |
 | `scripts/fisher.gd` | Un pêcheur : accueil → ponton → pêche → départ et avis |
-| `scripts/fish_layer.gd` | Les poissons qui nagent à l'écran |
+| `scripts/water_life.gd` | La vie de l'étang : remous, bulles, éclaboussures (les poissons ne sont jamais montrés) |
 | `scripts/build_layer.gd` | Dessin des arbres, de l'accueil et des constructions |
 | `scripts/hud.gd` | Interface : barres, panneau de gestion, bilan, aide |
 | `assets/sprites/` | Graphismes pixel art provisoires |

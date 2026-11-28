@@ -19,12 +19,13 @@ func _draw() -> void:
 		var pos := Vector2(c * TILE)
 		match what:
 			"ponton":
-				# Le sprite pointe vers le haut : on le tourne vers l'eau.
+				# Le sprite (8 x 16) pointe vers le haut : on le tourne vers l'eau.
+				# Sa moitié basse reste sur la berge, sa moitié haute avance sur l'eau.
 				var d: Vector2i = main.water_dir(c)
 				var angle := Vector2(d).angle() + PI / 2.0
-				var center := pos + Vector2(TILE, TILE) * 0.5 + Vector2(d) * 4.0
+				var center: Vector2 = main.cell_center(c) + Vector2(d) * (TILE * 0.5)
 				draw_set_transform(center, angle, Vector2.ONE)
-				draw_texture(tex.ponton, Vector2(-8, -8))
+				draw_texture(tex.ponton, Vector2(-4, -8))
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"plant":
 				draw_texture(tex.plant, pos)
@@ -32,10 +33,8 @@ func _draw() -> void:
 				draw_texture(tex.aerator, pos)
 				for k in 3:
 					var ph := fmod(t * 0.8 + k / 3.0, 1.0)
-					draw_arc(pos + Vector2(8, 8), 3.0 + ph * 6.0, 0, TAU, 14,
-						Color(0.85, 0.95, 1.0, 0.6 * (1.0 - ph)), 1.0)
+					draw_arc(pos + Vector2(4, 4), 2.0 + ph * 5.0, 0, TAU, 12,
+						Color(0.85, 0.95, 1.0, 0.5 * (1.0 - ph)), 1.0)
 	draw_texture(tex.accueil, Vector2(main.accueil_rect.position * TILE))
-	for y in main.H:
-		for x in main.W:
-			if main.tile(Vector2i(x, y)) == main.T.TREE:
-				draw_texture(tex.tree, Vector2(x * TILE, y * TILE))
+	for a in main.trees:
+		draw_texture(tex.tree, Vector2(a * TILE))
