@@ -9,6 +9,7 @@ const SETTINGS := "user://settings.cfg"
 const LANGUAGES := ["en", "fr"]
 
 const FR := {
+	" (R to rotate)": " (R pour tourner)",
 	"January": "Janvier",
 	"February": "Février",
 	"March": "Mars",
@@ -370,7 +371,7 @@ const FR := {
 	"• [b]Pond health[/b]: drops with litter. A groundskeeper, bins, plants and an aerator protect it.\n": "• [b]Santé de l'étang[/b] : baisse avec les déchets. Agent d'entretien, poubelles, plantes et aérateur la protègent.\n",
 	"• [b]Rating[/b]: average of the reviews. The higher it goes, the more people come, and it unlocks content.\n": "• [b]Note[/b] : moyenne des avis. Plus elle monte, plus il vient de monde, et elle débloque du contenu.\n",
 	"• One day = one report. 4 days = one month, 48 = one fishing season.\n\n": "• Une journée = un bilan. 4 journées = un mois, 48 = une saison de pêche.\n\n",
-	"Shortcuts: Space = pause, 1/2/3 = speed, G = manage, Esc = close, right click = cancel tool.": "Raccourcis : Espace = pause, 1/2/3 = vitesse, G = gestion, Échap = fermer, clic droit = annuler l'outil.",
+	"Shortcuts: Space = pause, 1/2/3 = speed, G = manage, R = rotate, Esc = close, right click = cancel tool.": "Raccourcis : Espace = pause, 1/2/3 = vitesse, G = gestion, R = tourner, Échap = fermer, clic droit = annuler l'outil.",
 	"Let's go!": "C'est parti !",
 	"Anglers expected today: about %d (depends on the rating, the cheapest license price and the season: %s). Most come in the morning and early afternoon. An angler takes a pontoon for 2 to 6 hours: build enough pontoons (%d right now).": "Pêcheurs attendus aujourd'hui : environ %d (selon la note, le prix de la licence la moins chère et la saison : %s). Il en vient surtout le matin et en début d'après-midi. Un pêcheur occupe un ponton 2 à 6 heures : prévois assez de pontons (%d actuellement).",
 	" Not built yet: %s.": " Pas encore construit : %s.",
@@ -433,7 +434,8 @@ const FR := {
 	"Full inventory": "Inventaire complet",
 	"Electrofishing by experts: every species, count, average and biggest size.": "Pêche électrique par des experts : toutes les espèces, leur nombre, la taille moyenne et le plus gros.",
 	"Clean up": "Nettoyer",
-	"Pick up the litter around the cursor ($2 per click)": "Ramasse les déchets autour du curseur (2 $ par clic)",
+	"Pick up the litter around the cursor: each piece is recycled for $4": "Ramasse les déchets autour du curseur : chaque déchet recyclé rapporte 4 $",
+	"Recycled litter": "Déchets recyclés",
 	"Fish surveys": "Études piscicoles",
 }
 

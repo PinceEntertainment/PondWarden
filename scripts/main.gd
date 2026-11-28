@@ -36,11 +36,15 @@ const FOOTPRINT := {"ponton": Vector2i(1, 1), "plant": Vector2i(2, 2), "aerator"
 	"bench": Vector2i(3, 1), "bin": Vector2i(2, 2), "boutique": Vector2i(4, 4), "buvette": Vector2i(6, 4)}
 ## Constructions posées sur la terre ferme (elles bloquent le passage).
 const LAND_BUILDINGS := ["bench", "bin", "boutique", "buvette"]
+## Constructions qu'on peut tourner avec R (le ponton s'oriente tout seul vers l'eau).
+const ROTATABLE := ["bench", "bin", "boutique", "buvette", "plant", "aerator"]
 const GuardScene := preload("res://scripts/guard.gd")
 
 var tiles: PackedInt32Array
 var variants: PackedInt32Array        # variante d'herbe pour chaque case
 var objects: Dictionary = {}          # ancre (Vector2i) -> "ponton" | "plant" | "aerator"
+var rots: Dictionary = {}             # ancre -> rotation (0 à 3, quarts de tour)
+var place_rot := 0                    # rotation choisie pour la prochaine construction (touche R)
 var occ: Dictionary = {}              # case occupée (Vector2i) -> ancre de la construction
 var trees: Array = []                 # coin haut-gauche de chaque arbre
 var bushes: Array = []                # coin haut-gauche de chaque buisson (3 x 3 cases)
@@ -390,9 +394,30 @@ func _compute_dist() -> void:
 				queue.append(n)
 
 
-func _place(anchor: Vector2i, what: String) -> void:
-	objects[anchor] = what
+## Taille au sol d'une construction tournée de `rot` quarts de tour.
+func footprint(what: String, rot: int = 0) -> Vector2i:
 	var fp: Vector2i = FOOTPRINT[what]
+	return Vector2i(fp.y, fp.x) if rot % 2 == 1 else fp
+
+
+## Taille au sol d'une construction déjà posée.
+func footprint_at(anchor: Vector2i) -> Vector2i:
+	return footprint(objects[anchor], rots.get(anchor, 0))
+
+
+func rotate_placement() -> void:
+	if tool not in ROTATABLE:
+		return
+	place_rot = (place_rot + 1) % 4
+	overlay.queue_redraw()
+	hud.update_tool_hint()
+
+
+func _place(anchor: Vector2i, what: String, rot: int = 0) -> void:
+	objects[anchor] = what
+	if rot != 0:
+		rots[anchor] = rot
+	var fp: Vector2i = footprint(what, rot)
 	for dy in fp.y:
 		for dx in fp.x:
 			occ[anchor + Vector2i(dx, dy)] = anchor
@@ -404,11 +429,12 @@ func _place(anchor: Vector2i, what: String) -> void:
 
 func _remove(anchor: Vector2i) -> void:
 	var what: String = objects[anchor]
-	var fp: Vector2i = FOOTPRINT[what]
+	var fp: Vector2i = footprint_at(anchor)
 	for dy in fp.y:
 		for dx in fp.x:
 			occ.erase(anchor + Vector2i(dx, dy))
 	objects.erase(anchor)
+	rots.erase(anchor)
 	if what in LAND_BUILDINGS:
 		for dy in fp.y:
 			for dx in fp.x:
@@ -552,7 +578,7 @@ func check_tool(c: Vector2i) -> String:
 					if not is_water(n) or occ.has(n):
 						reason = tr("Goes in the water, on 2 x 2 free tiles")
 		"bench", "bin", "boutique", "buvette":
-			var fp: Vector2i = FOOTPRINT[tool]
+			var fp: Vector2i = footprint(tool, place_rot)
 			for dy in fp.y:
 				for dx in fp.x:
 					var n := c + Vector2i(dx, dy)
@@ -606,13 +632,15 @@ func apply_tool(c: Vector2i, quiet := false) -> void:
 			set_tile(c, T.GRASS)
 			_terrain_changed(c)
 		"ponton", "plant", "aerator", "bench", "bin", "boutique", "buvette":
-			_place(c, tool)
+			_place(c, tool, place_rot if tool in ROTATABLE else 0)
 			_clear_reeds(c, 4 if tool == "ponton" else 1)
 		"clean":
 			var near := _trash_near(c)
 			for t in near:
 				trash.erase(t)
-			float_text(cell_center(c), tr("%d litter picked up") % near.size(), Color(0.7, 1, 0.7))
+			var gain: int = near.size() * Game.TRASH_REWARD
+			Game.earn(gain, "recyclage")
+			float_text(cell_center(c), tr("%d litter picked up") % near.size() + "  " + tr("+$%d") % gain, Color(0.7, 1, 0.7))
 			build_layer.queue_redraw()
 		"demolish":
 			var a := object_at(c)
@@ -676,6 +704,8 @@ func _unhandled_input(event: InputEvent) -> void:
 					set_tool("observe")
 			KEY_G:
 				hud.open_manage(0)
+			KEY_R:
+				rotate_placement()
 
 
 func _draw_overlay() -> void:
@@ -685,13 +715,25 @@ func _draw_overlay() -> void:
 	var col := Color(0.4, 1, 0.5, 0.45) if ok else Color(1, 0.35, 0.3, 0.45)
 	if tool == "demolish" and occ.has(hover_cell):
 		var a := object_at(hover_cell)
-		var fp: Vector2i = FOOTPRINT[objects[a]]
+		var fp: Vector2i = footprint_at(a)
 		overlay.draw_rect(Rect2(Vector2(a * TILE), Vector2(fp * TILE)).grow(1), col, false, 1.0)
 		return
-	var size: Vector2i = FOOTPRINT.get(tool, Vector2i(1, 1))
+	var size: Vector2i = footprint(tool, place_rot) if FOOTPRINT.has(tool) else Vector2i(1, 1)
 	var r := Rect2(Vector2(hover_cell * TILE), Vector2(size * TILE))
 	overlay.draw_rect(r, col)
 	overlay.draw_rect(r.grow(1), Color(col, 0.9), false, 1.0)
+	# Aperçu de la construction, dans le sens choisi avec R
+	if tool in ROTATABLE:
+		draw_rotated(overlay, tex[tool], hover_cell, tool, place_rot, Color(1, 1, 1, 0.75))
+
+
+## Dessine le sprite d'une construction tourné de `rot` quarts de tour, centré sur sa place au sol.
+func draw_rotated(ci: CanvasItem, texture: Texture2D, anchor: Vector2i, what: String, rot: int,
+		modulate := Color.WHITE) -> void:
+	var center := Vector2(anchor * TILE) + Vector2(footprint(what, rot) * TILE) / 2.0
+	ci.draw_set_transform(center, rot * PI / 2.0, Vector2.ONE)
+	ci.draw_texture(texture, -texture.get_size() / 2.0, modulate)
+	ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func float_text(pos: Vector2, text: String, color: Color) -> void:

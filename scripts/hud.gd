@@ -58,14 +58,14 @@ const TOOLS := [
 	["bin", "Bin", "Each bin reduces the litter anglers leave (up to -60%)"],
 	["boutique", "Bait shop", "Sells bait near reception (price in Management) and improves comfort"],
 	["buvette", "Snack bar", "Sells drinks while anglers fish (price in Management) and improves comfort"],
-	["clean", "Clean up", "Pick up the litter around the cursor ($2 per click)"],
+	["clean", "Clean up", "Pick up the litter around the cursor: each piece is recycled for $4"],
 	["demolish", "Demolish", "Removes a building (50% refunded)"],
 ]
 
 ## Noms affichés des postes de recettes et de dépenses.
 const CATEGORY_NAMES := {
 	"licence_nokill": "No-kill licenses", "licence_kill": "Kill licenses", "buvette": "Snack bar",
-	"boutique": "Bait shop", "amendes": "Fines", "demolition": "Demolition refunds",
+	"boutique": "Bait shop", "amendes": "Fines", "demolition": "Demolition refunds", "recyclage": "Recycled litter",
 	"emprunt": "Bank loan",
 	"construction": "Buildings", "alevins": "Fish stocking", "salaire_garde": "Warden wage",
 	"salaire_agent": "Groundskeeper wage", "salaire_accueil": "Reception wage",
@@ -365,6 +365,8 @@ func update_tool_hint() -> void:
 	for t in TOOLS:
 		if t[0] == main.tool:
 			text = _tool_label(t) + tr(": ") + tr(t[2])
+	if main.tool in main.ROTATABLE:
+		text += tr(" (R to rotate)")
 	if main.tool != "observe" and main.in_map(main.hover_cell):
 		var reason: String = main.check_tool(main.hover_cell)
 		if reason != "":
@@ -1041,7 +1043,7 @@ func _build_help_panel(root: Control) -> void:
 		+ tr("• [b]Pond health[/b]: drops with litter. A groundskeeper, bins, plants and an aerator protect it.\n") \
 		+ tr("• [b]Rating[/b]: average of the reviews. The higher it goes, the more people come, and it unlocks content.\n") \
 		+ tr("• One day = one report. 4 days = one month, 48 = one fishing season.\n\n") \
-		+ tr("Shortcuts: Space = pause, 1/2/3 = speed, G = manage, Esc = close, right click = cancel tool.")
+		+ tr("Shortcuts: Space = pause, 1/2/3 = speed, G = manage, R = rotate, Esc = close, right click = cancel tool.")
 	vb.add_child(rt)
 	var b := Button.new()
 	b.text = tr("Let's go!")

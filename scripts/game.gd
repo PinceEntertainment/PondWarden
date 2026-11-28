@@ -29,8 +29,10 @@ const START_MONEY := 2000
 const DAILY_UPKEEP := 20            # entretien courant fixe, par journée
 
 ## Prix fixés par le jeu pour les constructions.
+## Ce que rapporte chaque déchet ramassé (consigne des canettes et bouteilles, ferraille...).
+const TRASH_REWARD := 4
 const COSTS := {
-	"dig": 1, "fill": 1, "clean": 2,
+	"dig": 1, "fill": 1,
 	"ponton": 200, "plant": 15, "aerator": 400,
 	"bench": 40, "bin": 30, "boutique": 800, "buvette": 1500,
 }

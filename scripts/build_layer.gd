@@ -30,12 +30,10 @@ func _draw() -> void:
 				draw_set_transform(center, angle, Vector2.ONE)
 				draw_texture(tex.ponton, Vector2(-4, -12))
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-			"plant":
-				draw_texture(tex.plant, pos)
-			"bench", "bin", "boutique", "buvette":
-				draw_texture(tex[what], pos)
+			"plant", "bench", "bin", "boutique", "buvette":
+				main.draw_rotated(self, tex[what], c, what, main.rots.get(c, 0))
 			"aerator":
-				draw_texture(tex.aerator, pos)
+				main.draw_rotated(self, tex.aerator, c, what, main.rots.get(c, 0))
 				for k in 3:
 					var ph := fmod(t * 0.8 + k / 3.0, 1.0)
 					draw_arc(pos + Vector2(4, 4), 2.0 + ph * 5.0, 0, TAU, 12,

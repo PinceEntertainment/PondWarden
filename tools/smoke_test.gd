@@ -57,7 +57,7 @@ func _process(_delta: float) -> bool:
 		print("Visiteurs attendus jour 1 : ", game.expected_daily_visitors())
 		game.set_staff("garde", true)
 		game.set_staff("agent", true)
-		main.tool = "bench"; main.apply_tool(Vector2i(60, 75))
+		main.tool = "bench"; main.place_rot = 1; main.apply_tool(Vector2i(60, 75)); main.place_rot = 0
 		main.tool = "bin"; main.apply_tool(Vector2i(66, 75))
 		print("pontons ", game.pontons, " eau ", game.water_tiles, " argent ", game.money)
 	return days_seen >= 15 or frames > 20000
