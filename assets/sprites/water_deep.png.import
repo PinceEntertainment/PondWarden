@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://fb8hs0kvh8jx"
-path="res://.godot/imported/fisher_0.png-76fc30509c5f566d9f83d0b8dc738fdb.ctex"
+uid="uid://bo1toxs6if41q"
+path="res://.godot/imported/water_deep.png-028a6ef545b2a59e65e80d1e6d49051a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/fisher_0.png"
-dest_files=["res://.godot/imported/fisher_0.png-76fc30509c5f566d9f83d0b8dc738fdb.ctex"]
+source_file="res://assets/sprites/water_deep.png"
+dest_files=["res://.godot/imported/water_deep.png-028a6ef545b2a59e65e80d1e6d49051a.ctex"]
 
 [params]
 

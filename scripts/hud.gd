@@ -253,7 +253,7 @@ func _describe_cell(c: Vector2i) -> String:
 			"ponton":
 				for f in main.fisher_root.get_children():
 					if f.spot == a:
-						return "Ponton occupé : %d prise(s) pour l'instant" % f.catches
+						return f.describe()
 				return "Ponton libre"
 			"plant":
 				return "Plantes aquatiques"
@@ -395,6 +395,11 @@ func show_report(r: Dictionary) -> void:
 	t += "  Venus : %d   Repartis faute de ponton libre : %d\n" % [r.get("clients", 0), r.get("lost", 0)]
 	t += "  Prises : %d dont %d gardées   Note du jour : %s\n" % [r.get("catches", 0), r.get("kept", 0),
 		("%.1f/5" % avg) if revs.size() > 0 else "-"]
+	var regs: Array = r.get("regulars", [])
+	if regs.size() > 0:
+		t += "  Habitués venus : %s\n" % ", ".join(regs)
+	if r.get("poached", 0) > 0:
+		t += "  [color=#f0a08a]Le braconnier a emporté %d poisson(s) sans licence ![/color]\n" % r.poached
 	t += "[b]Étang[/b]\n"
 	t += "  Santé : %d %% → %d %%\n" % [int(r.health_start), int(r.health_end)]
 	for sp in Game.SPECIES_ORDER:

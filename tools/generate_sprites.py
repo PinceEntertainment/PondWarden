@@ -83,6 +83,17 @@ shallow = new(8, 8, hexc("3f86b8"))
 speckle(shallow, [hexc("3a7cac"), hexc("4b93c4")], 8, 6)
 save(shallow, "water_shallow")
 
+water_deep = new(8, 8, hexc("235683"))
+speckle(water_deep, [hexc("1f4e78"), hexc("285e8e")], 8, 15)
+save(water_deep, "water_deep")
+
+lush = new(8, 8, hexc("4f9636"))
+speckle(lush, [hexc("448a2e"), hexc("5ba341"), hexc("3f812a")], 10, 16)
+px(lush, 2, 5, hexc("6cb64a"))
+px(lush, 2, 4, hexc("6cb64a"))
+px(lush, 6, 2, hexc("6cb64a"))
+save(lush, "grass_lush")
+
 # ---------------------------------------------------------------- décor
 # Un arbre occupe 6 x 6 cases (24 x 24 pixels)
 tree = new(24, 24)
@@ -96,6 +107,30 @@ speckle(tree, [], 0, 7)
 for (x, y) in [(6, 13), (11, 16), (16, 13), (9, 5)]:
     px(tree, x, y, hexc("2f6b2a"))
 save(tree, "tree")
+
+# Buisson : 12 x 12 (3 x 3 cases)
+bush = new(12, 12)
+disc(bush, 6.5, 7.5, 5, (20, 50, 20, 90))
+disc(bush, 6, 6, 5, hexc("356f2c"))
+disc(bush, 5, 5, 3.5, hexc("47913a"))
+disc(bush, 4, 4, 1.5, hexc("62ad4c"))
+px(bush, 8, 4, hexc("d84a5a"))   # quelques baies
+px(bush, 3, 8, hexc("d84a5a"))
+save(bush, "bush")
+
+# Roseaux : touffes de 6 x 9, deux variantes
+for v in range(2):
+    r = new(6, 9)
+    rnd = random.Random(30 + v)
+    for k in range(4):
+        x = 1 + k + rnd.randrange(0, 1)
+        h = rnd.randrange(4, 8)
+        for j in range(h):
+            px(r, x, 8 - j, hexc("5d8a3a") if j < h - 2 else hexc("7fae4c"))
+        if rnd.random() < 0.6:
+            px(r, x, 8 - h, hexc("6b4a2a"))      # massette
+            px(r, x, 7 - h, hexc("6b4a2a"))
+    save(r, "reeds_%d" % v)
 
 # Ponton : 8 x 24, orienté vers le HAUT. Le bas touche la berge, le reste
 # avance sur l'eau. Le jeu le tourne vers l'eau.
@@ -142,20 +177,7 @@ px(aer, 1, 1, hexc("cfe8f6"))
 px(aer, 6, 6, hexc("cfe8f6"))
 save(aer, "aerator")
 
-# ---------------------------------------------------------------- pêcheurs (6 x 9, vus du dessus)
-for i, (shirt, hat) in enumerate([("3f6fb5", "c94a3a"), ("6a9a3a", "e0c24a"), ("b5653f", "3a4f7a"), ("8a5ab0", "e8e0d0")]):
-    f = new(6, 9)
-    rect(f, 1, 8, 4, 1, (20, 40, 20, 90))         # ombre
-    rect(f, 1, 3, 4, 4, hexc(shirt))              # corps
-    px(f, 0, 4, hexc("f0c8a0"))                   # bras
-    px(f, 5, 4, hexc("f0c8a0"))
-    px(f, 0, 5, hexc("f0c8a0"))
-    px(f, 5, 5, hexc("f0c8a0"))
-    rect(f, 2, 2, 2, 1, hexc("f0c8a0"))           # visage
-    rect(f, 1, 0, 4, 2, hexc(hat))                # chapeau
-    rect(f, 2, 7, 1, 1, hexc("3a3a5a"))           # jambes
-    rect(f, 3, 7, 1, 1, hexc("3a3a5a"))
-    save(f, "fisher_%d" % i)
+# Les pêcheurs sont dessinés directement par le jeu, pièce par pièce (scripts/look.gd).
 
 # ---------------------------------------------------------------- poissons (vus du dessus, tête à droite)
 def fish(name, w, h, body, belly, fin, stripes=None):

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://fia8uxujo1b8"
-path="res://.godot/imported/fisher_2.png-dd9f280fb3d3539d834fdc6175f72d2f.ctex"
+uid="uid://cijpfcqw0l6il"
+path="res://.godot/imported/reeds_1.png-872216d03246dddd9c405aafbe3d86d5.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/fisher_2.png"
-dest_files=["res://.godot/imported/fisher_2.png-dd9f280fb3d3539d834fdc6175f72d2f.ctex"]
+source_file="res://assets/sprites/reeds_1.png"
+dest_files=["res://.godot/imported/reeds_1.png-872216d03246dddd9c405aafbe3d86d5.ctex"]
 
 [params]
 

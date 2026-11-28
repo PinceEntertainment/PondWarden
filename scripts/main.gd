@@ -9,6 +9,8 @@ const TILE := 4          # taille d'une case en pixels
 const W := 160           # largeur de la carte, en cases
 const H := 92            # hauteur de la carte, en cases
 const TREE_SIZE := 6     # un arbre occupe 6 x 6 cases
+const BUSH_SIZE := 3     # un buisson occupe 3 x 3 cases
+const DIST_MAX := 8
 const PONTON_SPACING := 4  # distance minimale entre deux pontons, en cases
 
 enum T { GRASS, WATER, PATH, TREE }
@@ -17,6 +19,17 @@ const FisherScene := preload("res://scripts/fisher.gd")
 const WaterLife := preload("res://scripts/water_life.gd")
 const BuildLayer := preload("res://scripts/build_layer.gd")
 const Hud := preload("res://scripts/hud.gd")
+const Look := preload("res://scripts/look.gd")
+
+## Quand viennent les habitués : probabilité de venir dans la journée,
+## heure d'arrivée (min, max) et durée de pêche en heures (min, max).
+const REGULAR_SCHEDULE := {
+	"papi": {"chance": 0.8, "hour": [6.0, 7.5], "stay": [3.0, 4.0]},
+	"carpiste": {"chance": 0.35, "hour": [15.0, 17.0], "stay": [10.0, 10.0]},
+	"braconnier": {"chance": 0.15, "hour": [6.0, 17.0], "stay": [2.0, 4.0]},
+	"competitrice": {"chance": 0.3, "hour": [8.0, 10.0], "stay": [5.0, 7.0]},
+	"enfant": {"chance": 0.35, "hour": [13.0, 15.0], "stay": [1.5, 2.5]},
+}
 
 ## Taille au sol de chaque construction, en cases (le coin haut-gauche est l'ancre).
 const FOOTPRINT := {"ponton": Vector2i(1, 1), "plant": Vector2i(2, 2), "aerator": Vector2i(2, 2)}
@@ -26,6 +39,9 @@ var variants: PackedInt32Array        # variante d'herbe pour chaque case
 var objects: Dictionary = {}          # ancre (Vector2i) -> "ponton" | "plant" | "aerator"
 var occ: Dictionary = {}              # case occupée (Vector2i) -> ancre de la construction
 var trees: Array = []                 # coin haut-gauche de chaque arbre
+var bushes: Array = []                # coin haut-gauche de chaque buisson (3 x 3 cases)
+var reeds: Array = []                 # touffes de roseaux : {"c": case, "v": variante}
+var dist: PackedInt32Array            # distance à la rive (en cases), voir _compute_dist()
 var accueil_rect := Rect2i(10, 58, 12, 8)
 var accueil_door := Vector2i(16, 66)
 var entrance := Vector2i(16, H - 1)
@@ -34,6 +50,7 @@ var tool: String = "observe"
 var hover_cell := Vector2i(-1, -1)
 var painting := false                 # bouton gauche maintenu (creuser / remblayer en glissant)
 var arrival_acc := 0.0
+var regular_plan: Array = []          # habitués attendus aujourd'hui : {id, hour, stay}
 
 var astar := AStarGrid2D.new()
 var water_life: Node2D
@@ -50,10 +67,11 @@ var terrain_tex: ImageTexture
 
 func _ready() -> void:
 	randomize()
-	for n in ["grass_0", "grass_1", "grass_2", "bank", "path", "water", "water_shallow", "tree",
-			"ponton", "accueil", "plant", "aerator"]:
+	for n in ["grass_0", "grass_1", "grass_2", "grass_lush", "bank", "path", "water", "water_shallow",
+			"water_deep", "tree", "bush", "reeds_0", "reeds_1", "ponton", "accueil", "plant", "aerator"]:
 		tex[n] = load("res://assets/sprites/%s.png" % n)
-	for n in ["grass_0", "grass_1", "grass_2", "bank", "path", "water", "water_shallow"]:
+	for n in ["grass_0", "grass_1", "grass_2", "grass_lush", "bank", "path", "water", "water_shallow",
+			"water_deep"]:
 		var img: Image = tex[n].get_image()
 		img.convert(Image.FORMAT_RGBA8)
 		src_img[n] = img
@@ -85,6 +103,7 @@ func _ready() -> void:
 	_repaint(Rect2i(0, 0, W, H))
 	terrain_tex = ImageTexture.create_from_image(terrain_img)
 	_refresh_world()
+	_plan_regulars()
 
 
 # ------------------------------------------------------------------ carte
@@ -119,6 +138,8 @@ func in_accueil(c: Vector2i) -> bool:
 
 
 const DIRS := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
+const DIRS8 := [Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1),
+	Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1)]
 
 
 ## Une case de terre est une « berge » si elle touche l'eau (haut, bas, gauche, droite).
@@ -161,11 +182,20 @@ func _generate_map() -> void:
 	variants.resize(W * H)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42
+	var flowers := FastNoiseLite.new()
+	flowers.seed = 3
+	flowers.frequency = 0.08
 	for y in H:
 		for x in W:
 			var c := Vector2i(x, y)
 			set_tile(c, T.GRASS)
-			variants[idx(c)] = rng.randi_range(0, 2) if rng.randf() < 0.35 else 0
+			# Les fleurs poussent par taches, pas au hasard partout
+			var v := 0
+			if flowers.get_noise_2d(x, y) > 0.35 and rng.randf() < 0.45:
+				v = 2
+			elif rng.randf() < 0.25:
+				v = 1
+			variants[idx(c)] = v
 	# L'étang : grand, aux bords irréguliers, au centre de l'écran
 	var center := Vector2(82.0, 40.0)
 	for y in H:
@@ -176,29 +206,50 @@ func _generate_map() -> void:
 				+ 0.035 * sin(ang * 7.0 + 1.0)
 			if v.length() <= radius:
 				set_tile(Vector2i(x, y), T.WATER)
-	# Chemin (2 cases de large) depuis l'entrée jusqu'à l'accueil, puis vers l'étang
+	_compute_dist()
+
+	# Sentier (2 cases) qui fait le tour de l'étang, à quelques pas de la berge
+	for y in H:
+		for x in W:
+			var c := Vector2i(x, y)
+			var d := dist[idx(c)]
+			if not is_water(c) and (d == 7 or d == 8) and not accueil_rect.grow(1).has_point(c):
+				set_tile(c, T.PATH)
+	# Chemin de l'entrée (en bas) à l'accueil, puis de l'accueil au sentier
 	for y in range(accueil_door.y, H):
 		for dx in 2:
 			set_tile(Vector2i(entrance.x + dx, y), T.PATH)
-	var x := entrance.x
-	var y := accueil_door.y
-	# Le chemin file vers l'est puis remonte vers l'étang jusqu'à sa berge
-	while x < 62:
+	var x := entrance.x + 2
+	while x < W - 1 and tile(Vector2i(x, accueil_door.y)) != T.PATH:
 		for dy in 2:
-			set_tile(Vector2i(x, y + dy), T.PATH)
+			set_tile(Vector2i(x, accueil_door.y + dy), T.PATH)
 		x += 1
-	while y > 0 and not is_water(Vector2i(x, y - 4)) and not is_water(Vector2i(x + 1, y - 4)):
-		for dx in 2:
-			set_tile(Vector2i(x + dx - 1, y), T.PATH)
-		y -= 1
-	# Arbres : bordure de la carte et quelques arbres isolés
-	for ay in range(4, H - 3, 4):
-		for ax in range(-2, W - 2, 4):
-			var border := ay <= 8 or ax <= 6 or ax >= W - 10 or ay >= H - 8
-			if border and rng.randf() < 0.85:
-				_try_add_tree(Vector2i(ax + rng.randi_range(0, 2), ay + rng.randi_range(0, 2)))
-			elif not border and rng.randf() < 0.015:
-				_try_add_tree(Vector2i(ax + rng.randi_range(0, 2), ay + rng.randi_range(0, 2)))
+
+	# Bosquets : la forêt borde la carte et forme quelques îlots, jamais collés à l'eau
+	var forest := FastNoiseLite.new()
+	forest.seed = 11
+	forest.frequency = 0.045
+	for ay in range(0, H - 2, 3):
+		for ax in range(-2, W - 2, 3):
+			var edge := minf(minf(ax + 3.0, W - ax - 3.0), minf(ay + 3.0, H - ay - 3.0))
+			var score := forest.get_noise_2d(ax, ay) + clampf(1.0 - edge / 14.0, 0.0, 1.0) * 1.2
+			var a := Vector2i(ax + rng.randi_range(0, 1), ay + rng.randi_range(0, 1))
+			if score > 0.45:
+				_try_add_tree(a)
+			elif score > 0.2 and rng.randf() < 0.5:
+				_try_add_bush(a)            # buissons en lisière des bosquets
+
+	# Roseaux : par groupes, dans l'eau peu profonde
+	var reed_noise := FastNoiseLite.new()
+	reed_noise.seed = 5
+	reed_noise.frequency = 0.12
+	for y in H:
+		for x2 in W:
+			var c := Vector2i(x2, y)
+			if is_water(c) and dist[idx(c)] <= 2 and reed_noise.get_noise_2d(x2, y) > 0.25 \
+					and rng.randf() < 0.35:
+				reeds.append({"c": c, "v": rng.randi_range(0, 1)})
+
 	# Trois pontons de départ : au sud, à l'ouest et au nord-est de l'étang
 	for dir in [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, -1)]:
 		var c := Vector2i(center)
@@ -209,28 +260,83 @@ func _generate_map() -> void:
 			c -= Vector2i(dir.x, 0)
 		if is_bank(c):
 			_place(c, "ponton")
+			_clear_reeds(c, 6)
 
 
-## Ajoute un arbre si sa zone est de l'herbe libre, loin de l'eau et de l'accueil.
-func _try_add_tree(a: Vector2i) -> void:
-	var r := Rect2i(a, Vector2i(TREE_SIZE, TREE_SIZE))
+## Vrai si la zone (plus une marge) est de l'herbe libre, loin de l'eau, des chemins et de l'accueil.
+func _area_free(r: Rect2i, margin: int, water_margin: int) -> bool:
 	if accueil_rect.grow(3).intersects(r):
-		return
-	for y in range(r.position.y - 2, r.end.y + 2):
-		for x in range(r.position.x - 2, r.end.x + 2):
+		return false
+	for y in range(r.position.y - margin, r.end.y + margin):
+		for x in range(r.position.x - margin, r.end.x + margin):
 			var c := Vector2i(x, y)
-			if in_map(c) and (tile(c) == T.WATER or tile(c) == T.PATH):
-				return
+			if in_map(c) and (tile(c) == T.PATH or (tile(c) != T.WATER and dist[idx(c)] <= water_margin)):
+				return false
+			if in_map(c) and tile(c) == T.WATER:
+				return false
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
 			var c := Vector2i(x, y)
 			if in_map(c) and tile(c) != T.GRASS:
-				return
+				return false
+	return true
+
+
+func _fill_area(r: Rect2i) -> void:
 	for y in range(r.position.y, r.end.y):
 		for x in range(r.position.x, r.end.x):
 			if in_map(Vector2i(x, y)):
 				set_tile(Vector2i(x, y), T.TREE)
-	trees.append(a)
+
+
+func _try_add_tree(a: Vector2i) -> void:
+	var r := Rect2i(a, Vector2i(TREE_SIZE, TREE_SIZE))
+	if _area_free(r, 1, 5):
+		_fill_area(r)
+		trees.append(a)
+
+
+func _try_add_bush(a: Vector2i) -> void:
+	var r := Rect2i(a, Vector2i(BUSH_SIZE, BUSH_SIZE))
+	if _area_free(r, 0, 3):
+		_fill_area(r)
+		bushes.append(a)
+
+
+func _clear_reeds(c: Vector2i, radius: int) -> void:
+	reeds = reeds.filter(func(e): return maxi(absi(e.c.x - c.x), absi(e.c.y - c.y)) > radius)
+
+
+## Calcule, pour chaque case, la distance (en cases, plafonnée) à la rive :
+## pour une case d'eau, la distance à la terre ; pour une case de terre, à l'eau.
+## Sert à dessiner les dégradés (eau profonde, peu profonde, sable, herbe grasse).
+func _compute_dist() -> void:
+	dist.resize(W * H)
+	dist.fill(DIST_MAX + 1)
+	var queue: Array[Vector2i] = []
+	for y in H:
+		for x in W:
+			var c := Vector2i(x, y)
+			var w := is_water(c)
+			for d in DIRS8:
+				var n: Vector2i = c + d
+				if in_map(n) and is_water(n) != w:
+					dist[idx(c)] = 1
+					queue.append(c)
+					break
+	var head := 0
+	while head < queue.size():
+		var c: Vector2i = queue[head]
+		head += 1
+		var dc := dist[idx(c)]
+		if dc >= DIST_MAX:
+			continue
+		var w := is_water(c)
+		for d in DIRS8:
+			var n: Vector2i = c + d
+			if in_map(n) and is_water(n) == w and dist[idx(n)] > dc + 1:
+				dist[idx(n)] = dc + 1
+				queue.append(n)
 
 
 func _place(anchor: Vector2i, what: String) -> void:
@@ -296,21 +402,6 @@ func _draw() -> void:
 	draw_texture(terrain_tex, Vector2.ZERO)
 
 
-## Distance (en cases, jusqu'à `r_max`) à la case la plus proche de l'autre type
-## (eau pour une case de terre, terre pour une case d'eau).
-func _shore_dist(c: Vector2i, r_max: int) -> int:
-	var water := is_water(c)
-	for r in range(1, r_max + 1):
-		for dy in range(-r, r + 1):
-			for dx in range(-r, r + 1):
-				if absi(dx) != r and absi(dy) != r:
-					continue
-				var n := c + Vector2i(dx, dy)
-				if in_map(n) and is_water(n) != water:
-					return r
-	return r_max + 1
-
-
 ## Repeint la zone donnée (en cases) dans l'image du terrain.
 func _repaint(area: Rect2i) -> void:
 	area = area.intersection(Rect2i(0, 0, W, H))
@@ -318,13 +409,16 @@ func _repaint(area: Rect2i) -> void:
 		for x in range(area.position.x, area.end.x):
 			var c := Vector2i(x, y)
 			var n := ""
+			var d := dist[idx(c)]
 			match tile(c):
 				T.WATER:
-					n = "water_shallow" if _shore_dist(c, 2) <= 2 else "water"
+					# eau peu profonde près du bord, puis moyenne, puis profonde au large
+					n = "water_shallow" if d <= 2 else ("water" if d <= 5 else "water_deep")
 				T.PATH:
 					n = "path"
 				_:
-					n = "bank" if _shore_dist(c, 2) <= 2 else "grass_%d" % variants[idx(c)]
+					# sable sur la berge, puis herbe grasse, puis prairie
+					n = "bank" if d <= 2 else ("grass_lush" if d <= 4 else "grass_%d" % variants[idx(c)])
 			# Les textures font 8 x 8 : on prend le morceau qui correspond à la position,
 			# pour que le motif soit continu d'une case à l'autre.
 			var src := Rect2i((x * TILE) % 8, (y * TILE) % 8, TILE, TILE)
@@ -333,7 +427,9 @@ func _repaint(area: Rect2i) -> void:
 
 func _terrain_changed(c: Vector2i) -> void:
 	_update_astar_cell(c)
-	_repaint(Rect2i(c - Vector2i(3, 3), Vector2i(7, 7)))
+	_compute_dist()
+	_clear_reeds(c, 2)
+	_repaint(Rect2i(c - Vector2i(DIST_MAX + 1, DIST_MAX + 1), Vector2i(DIST_MAX * 2 + 3, DIST_MAX * 2 + 3)))
 	terrain_tex.update(terrain_img)
 	queue_redraw()
 
@@ -349,8 +445,8 @@ func check_tool(c: Vector2i) -> String:
 		"observe":
 			return ""
 		"dig":
-			if tile(c) != T.GRASS or in_accueil(c) or occ.has(c):
-				reason = "Creuse sur de l'herbe libre"
+			if (tile(c) != T.GRASS and tile(c) != T.PATH) or in_accueil(c) or occ.has(c):
+				reason = "Creuse sur de l'herbe ou un chemin"
 			elif not is_bank(c):
 				reason = "L'étang s'agrandit à partir de la berge"
 			elif c.y >= H - 6 or c.y <= 7 or c.x <= 5 or c.x >= W - 6:
@@ -365,7 +461,7 @@ func check_tool(c: Vector2i) -> String:
 			elif _ponton_near(c, 6):
 				reason = "Trop près d'un ponton"
 		"ponton":
-			if tile(c) != T.GRASS or in_accueil(c) or occ.has(c):
+			if (tile(c) != T.GRASS and tile(c) != T.PATH) or in_accueil(c) or occ.has(c):
 				reason = "Pose le ponton sur une berge libre"
 			elif not is_bank(c):
 				reason = "Un ponton se pose sur la berge"
@@ -411,6 +507,7 @@ func apply_tool(c: Vector2i, quiet := false) -> void:
 			_terrain_changed(c)
 		"ponton", "plant", "aerator":
 			_place(c, tool)
+			_clear_reeds(c, 4 if tool == "ponton" else 1)
 		"demolish":
 			var a := object_at(c)
 			var what: String = objects[a]
@@ -511,6 +608,11 @@ func _process(delta: float) -> void:
 		while arrival_acc >= 1.0:
 			arrival_acc -= 1.0
 			_spawn_fisher()
+	for plan in regular_plan:
+		if Game.hour >= plan.hour:
+			regular_plan.erase(plan)
+			_spawn_fisher(plan.id, plan.stay)
+			break
 	Game.fishers_present = fisher_root.get_child_count()
 
 
@@ -525,7 +627,17 @@ func free_pontons() -> Array:
 	return free
 
 
-func _spawn_fisher() -> void:
+## Tire au sort les habitués qui viendront aujourd'hui, et à quelle heure.
+func _plan_regulars() -> void:
+	regular_plan.clear()
+	for id in REGULAR_SCHEDULE:
+		var sch: Dictionary = REGULAR_SCHEDULE[id]
+		if randf() < sch.chance:
+			regular_plan.append({"id": id, "hour": randf_range(sch.hour[0], sch.hour[1]),
+				"stay": randf_range(sch.stay[0], sch.stay[1])})
+
+
+func _spawn_fisher(regular_id := "", stay := 0.0) -> void:
 	var free := free_pontons()
 	free.shuffle()
 	var spot := Vector2i(-1, -1)
@@ -535,10 +647,21 @@ func _spawn_fisher() -> void:
 			break
 	if spot.x < 0:
 		Game.report.lost = Game.report.get("lost", 0) + 1
+		if regular_id != "":
+			Game.notify.emit("%s est reparti : aucun ponton libre." % Look.regulars()[regular_id].name,
+				Color(1, 0.7, 0.5))
 		return
 	var f: Node2D = FisherScene.new()
 	f.main = self
 	f.spot = spot
+	if regular_id != "":
+		var info: Dictionary = Look.regulars()[regular_id]
+		f.regular_id = regular_id
+		f.display_name = info.name
+		f.look = info.look
+		f.stay_hours = stay
+		f.poacher = regular_id == "braconnier"
+		Game.report.regulars = Game.report.get("regulars", []) + [info.name]
 	fisher_root.add_child(f)
 	f.start()
 
@@ -552,3 +675,4 @@ func _on_day_ended(_report: Dictionary) -> void:
 
 func _on_day_started() -> void:
 	water_life.on_map_changed()
+	_plan_regulars()

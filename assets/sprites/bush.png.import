@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://4cvnjc4jj5j4"
-path="res://.godot/imported/fisher_1.png-f872ee6b6a2534c81b8f0e818d24fb1d.ctex"
+uid="uid://bdq8btmvbnpxk"
+path="res://.godot/imported/bush.png-297258bb5454fca18db8c442484f76c8.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/fisher_1.png"
-dest_files=["res://.godot/imported/fisher_1.png-f872ee6b6a2534c81b8f0e818d24fb1d.ctex"]
+source_file="res://assets/sprites/bush.png"
+dest_files=["res://.godot/imported/bush.png-297258bb5454fca18db8c442484f76c8.ctex"]
 
 [params]
 
