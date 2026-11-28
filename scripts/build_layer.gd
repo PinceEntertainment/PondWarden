@@ -32,6 +32,8 @@ func _draw() -> void:
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"plant":
 				draw_texture(tex.plant, pos)
+			"bench", "bin", "boutique", "buvette":
+				draw_texture(tex[what], pos)
 			"aerator":
 				draw_texture(tex.aerator, pos)
 				for k in 3:

@@ -22,29 +22,39 @@ Toi, tu fixes le prix, tu construis des pontons, tu rempoissonnes et tu surveill
 
 ## Comment jouer
 
-- **Barre du bas** : choisis un outil, puis clique sur la carte. La case survolée devient verte si c'est possible,
-  rouge sinon (la raison s'affiche au-dessus de la barre).
-  - *Creuser* : agrandit l'étang d'une case, à partir de la berge.
-  - *Remblayer* : rebouche une case d'eau.
-  - *Ponton* : un poste de pêche, sur la berge. **Un pêcheur par ponton** : pas de ponton libre = client perdu.
+- **Barre du bas** : choisis un outil (survole une icône pour voir son nom et son prix), puis clique sur la carte.
+  La case survolée devient verte si c'est possible, rouge sinon (la raison s'affiche au-dessus de la barre).
+  - *Creuser* / *Remblayer* : 1 € la case, on peut **glisser la souris** pour en faire plusieurs.
+  - *Ponton* : un poste de pêche sur la berge. **Un pêcheur par ponton** : pas de ponton libre = client perdu.
   - *Plantes* et *Aérateur* : améliorent la santé de l'eau chaque nuit.
+  - *Banc*, *Poubelle* : confort et moins de déchets. *Boutique d'appâts*, *Buvette* : commerces qui rapportent.
   - *Démolir* : rembourse la moitié du prix.
-- **Les poissons ne se voient pas** : leur présence se devine aux ronds dans l'eau, aux bulles (carpes, tanches)
-  et aux éclaboussures (perches qui chassent). Plus il y a de poissons, plus l'eau s'anime.
-- **Gestion** : prix de la licence, achat de poissons (gardon, tanche, perche, carpe), agent d'entretien.
-- **Santé de l'étang** (jauge verte) : baisse avec les déchets des pêcheurs et la surpopulation de poissons.
-  Sous 30 %, des poissons meurent.
-- **Note** (étoile) : moyenne des avis des derniers pêcheurs. Plus elle est haute, plus il vient de monde.
-  Un prix trop élevé, peu de prises ou un étang sale font baisser la note.
-- **Une journée** dure de 6 h à 22 h, soit environ 1 min 30 à vitesse x1. Elle se termine par un **bilan**.
-  La nuit, les poissons se reproduisent, les perches mangent des gardons et la santé de l'eau évolue.
+- **Les trois icônes à droite de la barre** ouvrent la fenêtre de gestion :
+  - *Prix* : licences no kill et kill, quota de la licence kill, prix de la buvette et de la boutique.
+  - *Alevins* : rempoissonnement (gardon, tanche, perche, carpe ; l'anguille est protégée).
+  - *Employés* : garde-pêche, agent d'entretien, accueil (salaires payés chaque soir).
+  - *Finances* : recettes et dépenses du jour par poste, historique des journées et des mois, emprunt bancaire.
+  - *Avis* : la note de l'étang et les derniers avis des pêcheurs, avec leur commentaire.
+  - *Objectifs* : ce que la note débloque.
+- **Les poissons ne se voient pas** : leur présence se devine aux ronds dans l'eau, aux bulles et aux éclaboussures.
+- **Les pêcheurs** ont chacun une tenue tirée au hasard et une technique (coup, feeder, carpe, leurre) qui change
+  leurs attentes. Certains trichent : sans licence, poisson gardé en no kill, quota dépassé, anguille gardée.
+  Seul le **garde-pêche** les attrape et encaisse les amendes (50 ou 150 €).
+- **Les habitués** ont toujours la même tenue : Papi Marcel (le matin), Kévin le carpiste (le soir, gros parapluie),
+  Léo l'apprenti, Sophie la compétitrice (débloquée à 4 étoiles) et le braconnier (bonnet noir, ne paie jamais).
+- **La note** (étoile en haut) est la moyenne des avis des 30 derniers pêcheurs. Chaque avis dépend des prises,
+  de la propreté, du confort et du prix, avec des priorités différentes selon la technique. Elle attire plus ou
+  moins de monde et débloque des constructions.
+- **Le temps** : une journée dure de 6 h à 22 h (1 min 30 à vitesse x1) et se termine par un **bilan**.
+  4 journées font un mois (bilan mensuel), 48 journées une saison de pêche (bilan annuel).
 
 Raccourcis : **Espace** = pause, **1 / 2 / 3** = vitesse x1 / x2 / x4, **clic droit** ou **Échap** = revenir à l'outil Observer.
 
 ## Modifier l'équilibrage
 
-Toutes les valeurs (argent de départ, prix, coûts, reproduction des poissons, durée d'une journée…)
-sont regroupées en haut du fichier `scripts/game.gd`. Change un nombre, relance avec F5, et teste.
+Toutes les valeurs (argent de départ, prix, coûts, salaires, amendes, déblocages, reproduction des poissons,
+durée d'une journée…) sont regroupées en haut du fichier `scripts/game.gd`. Les attentes de chaque type de
+pêcheur et leurs commentaires sont en haut de `scripts/fisher.gd`, les horaires des habitués en haut de `scripts/main.gd`. Change un nombre, relance avec F5, et teste.
 
 ## Organisation des fichiers
 
@@ -52,7 +62,9 @@ sont regroupées en haut du fichier `scripts/game.gd`. Change un nombre, relance
 |---|---|
 | `scripts/game.gd` | État de la partie : argent, temps, stock de poissons, santé, note, bilan, simulation de la nuit |
 | `scripts/main.gd` | La carte en grille, les outils de construction, l'arrivée des pêcheurs |
-| `scripts/fisher.gd` | Un pêcheur : accueil → ponton → pêche → départ et avis |
+| `scripts/fisher.gd` | Un pêcheur : licence, pêche, triche éventuelle, satisfaction et avis |
+| `scripts/look.gd` | Tenues des pêcheurs, pièce par pièce, et tenues fixes des habitués |
+| `scripts/guard.gd` | Le garde-pêche : rondes, contrôles et amendes |
 | `scripts/water_life.gd` | La vie de l'étang : remous, bulles, éclaboussures (les poissons ne sont jamais montrés) |
 | `scripts/build_layer.gd` | Dessin des arbres, de l'accueil et des constructions |
 | `scripts/hud.gd` | Interface : barres, panneau de gestion, bilan, aide |

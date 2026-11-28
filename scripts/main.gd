@@ -32,7 +32,11 @@ const REGULAR_SCHEDULE := {
 }
 
 ## Taille au sol de chaque construction, en cases (le coin haut-gauche est l'ancre).
-const FOOTPRINT := {"ponton": Vector2i(1, 1), "plant": Vector2i(2, 2), "aerator": Vector2i(2, 2)}
+const FOOTPRINT := {"ponton": Vector2i(1, 1), "plant": Vector2i(2, 2), "aerator": Vector2i(2, 2),
+	"bench": Vector2i(3, 1), "bin": Vector2i(2, 2), "boutique": Vector2i(4, 4), "buvette": Vector2i(6, 4)}
+## Constructions posées sur la terre ferme (elles bloquent le passage).
+const LAND_BUILDINGS := ["bench", "bin", "boutique", "buvette"]
+const GuardScene := preload("res://scripts/guard.gd")
 
 var tiles: PackedInt32Array
 var variants: PackedInt32Array        # variante d'herbe pour chaque case
@@ -51,6 +55,7 @@ var hover_cell := Vector2i(-1, -1)
 var painting := false                 # bouton gauche maintenu (creuser / remblayer en glissant)
 var arrival_acc := 0.0
 var regular_plan: Array = []          # habitués attendus aujourd'hui : {id, hour, stay}
+var guard: Node2D = null
 
 var astar := AStarGrid2D.new()
 var water_life: Node2D
@@ -68,7 +73,8 @@ var terrain_tex: ImageTexture
 func _ready() -> void:
 	randomize()
 	for n in ["grass_0", "grass_1", "grass_2", "grass_lush", "bank", "path", "water", "water_shallow",
-			"water_deep", "tree", "bush", "reeds_0", "reeds_1", "ponton", "accueil", "plant", "aerator"]:
+			"water_deep", "tree", "bush", "reeds_0", "reeds_1", "ponton", "accueil", "plant", "aerator",
+			"bench", "bin", "boutique", "buvette"]:
 		tex[n] = load("res://assets/sprites/%s.png" % n)
 	for n in ["grass_0", "grass_1", "grass_2", "grass_lush", "bank", "path", "water", "water_shallow",
 			"water_deep"]:
@@ -345,14 +351,31 @@ func _place(anchor: Vector2i, what: String) -> void:
 	for dy in fp.y:
 		for dx in fp.x:
 			occ[anchor + Vector2i(dx, dy)] = anchor
+	if what in LAND_BUILDINGS and astar.region.size.x > 0:
+		for dy in fp.y:
+			for dx in fp.x:
+				_update_astar_cell(anchor + Vector2i(dx, dy))
 
 
 func _remove(anchor: Vector2i) -> void:
-	var fp: Vector2i = FOOTPRINT[objects[anchor]]
+	var what: String = objects[anchor]
+	var fp: Vector2i = FOOTPRINT[what]
 	for dy in fp.y:
 		for dx in fp.x:
 			occ.erase(anchor + Vector2i(dx, dy))
 	objects.erase(anchor)
+	if what in LAND_BUILDINGS:
+		for dy in fp.y:
+			for dx in fp.x:
+				_update_astar_cell(anchor + Vector2i(dx, dy))
+
+
+## Y a-t-il un banc à moins de `radius` cases ?
+func bench_near(c: Vector2i, radius: int) -> bool:
+	for a in objects:
+		if objects[a] == "bench" and maxi(absi(a.x - c.x), absi(a.y - c.y)) <= radius:
+			return true
+	return false
 
 
 func _setup_astar() -> void:
@@ -368,6 +391,8 @@ func _setup_astar() -> void:
 
 func _update_astar_cell(c: Vector2i) -> void:
 	var solid := tile(c) == T.WATER or tile(c) == T.TREE or in_accueil(c)
+	if occ.has(c) and objects[occ[c]] in LAND_BUILDINGS:
+		solid = true
 	astar.set_point_solid(c, solid)
 	# Les chemins coûtent moins cher : les pêcheurs les préfèrent
 	astar.set_point_weight_scale(c, 0.5 if tile(c) == T.PATH else 1.0)
@@ -379,13 +404,19 @@ func _refresh_world() -> void:
 	for t in tiles:
 		if t == T.WATER:
 			water += 1
-	var counts := {"plant": 0, "aerator": 0, "ponton": 0}
+	var counts := {}
+	for k in FOOTPRINT:
+		counts[k] = 0
 	for a in objects:
 		counts[objects[a]] += 1
 	Game.water_tiles = water
 	Game.plants = counts.plant
 	Game.aerators = counts.aerator
 	Game.pontons = counts.ponton
+	Game.benches = counts.bench
+	Game.bins = counts.bin
+	Game.has_buvette = counts.buvette > 0
+	Game.has_boutique = counts.boutique > 0
 	Game.stats_changed.emit()
 	build_layer.queue_redraw()
 	water_life.on_map_changed()
@@ -473,12 +504,31 @@ func check_tool(c: Vector2i) -> String:
 					var n := c + Vector2i(dx, dy)
 					if not is_water(n) or occ.has(n):
 						reason = "Se pose dans l'eau, sur 2 x 2 cases libres"
+		"bench", "bin", "boutique", "buvette":
+			var fp: Vector2i = FOOTPRINT[tool]
+			for dy in fp.y:
+				for dx in fp.x:
+					var n := c + Vector2i(dx, dy)
+					if not in_map(n) or tile(n) != T.GRASS or occ.has(n) or in_accueil(n):
+						reason = "Se pose sur de l'herbe libre (%d x %d cases)" % [fp.x, fp.y]
+			if reason == "" and (tool == "buvette" or tool == "boutique") and _count(tool) > 0:
+				reason = "Une seule %s pour l'instant" % ("buvette" if tool == "buvette" else "boutique")
 		"demolish":
 			if not occ.has(c):
 				reason = "Rien à démolir ici"
+	if reason == "" and Game.unlock_info(tool).size() > 0 and not Game.is_unlocked(tool):
+		reason = "Débloqué quand l'étang atteint %.1f étoiles" % Game.unlock_info(tool).stars
 	if reason == "" and cost > 0 and not Game.can_afford(cost):
 		reason = "Pas assez d'argent"
 	return reason
+
+
+func _count(what: String) -> int:
+	var n := 0
+	for a in objects:
+		if objects[a] == what:
+			n += 1
+	return n
 
 
 func _ponton_near(c: Vector2i, dist: int) -> bool:
@@ -505,7 +555,7 @@ func apply_tool(c: Vector2i, quiet := false) -> void:
 		"fill":
 			set_tile(c, T.GRASS)
 			_terrain_changed(c)
-		"ponton", "plant", "aerator":
+		"ponton", "plant", "aerator", "bench", "bin", "boutique", "buvette":
 			_place(c, tool)
 			_clear_reeds(c, 4 if tool == "ponton" else 1)
 		"demolish":
@@ -513,13 +563,13 @@ func apply_tool(c: Vector2i, quiet := false) -> void:
 			var what: String = objects[a]
 			_remove(a)
 			var refund: int = Game.COSTS[what] / 2
-			Game.earn(refund, "refund")
+			Game.earn(refund, "demolition")
 			float_text(cell_center(a), "+%d €" % refund, Color(0.6, 1, 0.6))
 			for f in fisher_root.get_children():
 				if f.spot == a:
 					f.leave()
 	if cost > 0:
-		Game.spend(cost, "build")
+		Game.spend(cost, "construction")
 		if not quiet:
 			float_text(cell_center(c), "-%d €" % cost, Color(1, 0.7, 0.5))
 	_refresh_world()
@@ -576,7 +626,7 @@ func _draw_overlay() -> void:
 		var fp: Vector2i = FOOTPRINT[objects[a]]
 		overlay.draw_rect(Rect2(Vector2(a * TILE), Vector2(fp * TILE)).grow(1), col, false, 1.0)
 		return
-	var size := Vector2i(2, 2) if tool == "plant" or tool == "aerator" else Vector2i(1, 1)
+	var size: Vector2i = FOOTPRINT.get(tool, Vector2i(1, 1))
 	var r := Rect2(Vector2(hover_cell * TILE), Vector2(size * TILE))
 	overlay.draw_rect(r, col)
 	overlay.draw_rect(r.grow(1), Color(col, 0.9), false, 1.0)
@@ -614,6 +664,19 @@ func _process(delta: float) -> void:
 			_spawn_fisher(plan.id, plan.stay)
 			break
 	Game.fishers_present = fisher_root.get_child_count()
+	_update_guard()
+
+
+## Le garde-pêche apparaît quand on l'embauche et part quand on le renvoie.
+func _update_guard() -> void:
+	if Game.staff.garde and guard == null:
+		guard = GuardScene.new()
+		guard.main = self
+		add_child(guard)
+		guard.start()
+	elif not Game.staff.garde and guard != null:
+		guard.queue_free()
+		guard = null
 
 
 func free_pontons() -> Array:
@@ -631,6 +694,8 @@ func free_pontons() -> Array:
 func _plan_regulars() -> void:
 	regular_plan.clear()
 	for id in REGULAR_SCHEDULE:
+		if id == "competitrice" and not Game.is_unlocked("competitrice"):
+			continue
 		var sch: Dictionary = REGULAR_SCHEDULE[id]
 		if randf() < sch.chance:
 			regular_plan.append({"id": id, "hour": randf_range(sch.hour[0], sch.hour[1]),
@@ -661,7 +726,7 @@ func _spawn_fisher(regular_id := "", stay := 0.0) -> void:
 		f.look = info.look
 		f.stay_hours = stay
 		f.poacher = regular_id == "braconnier"
-		Game.report.regulars = Game.report.get("regulars", []) + [info.name]
+		Game.report.regulars.append(info.name)
 	fisher_root.add_child(f)
 	f.start()
 

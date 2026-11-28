@@ -18,7 +18,9 @@ func _process(_delta: float) -> bool:
 		main.hud.help_panel.visible = false
 		game.day_ended.connect(func(r):
 			days_seen += 1
-			print("Jour %d : argent %d, clients %d, perdus %d, prises %d (gardées %d), santé %d, note %.2f, stock %s, events %s" % [r.day, r.money_end, r.clients, r.lost, r.catches, r.kept, r.health_end, game.reputation(), str(r.stock_end), str(r.get("events", []))])
+			print("Jour %d : argent %d, recettes %s, dépenses %s, clients %d, perdus %d, licences %s, prises %d (gardées %d), amendes %s, santé %d, note %.2f, débloqué %s" % [r.day, r.money_end, str(r.income), str(r.expenses), r.clients, r.lost, str(r.licenses), r.catches, r.kept, str(r.fines_list), r.health_end, game.reputation(), str(game.unlocked_keys.keys())])
+			if r.has("month_summary"):
+				print("  MOIS : ", r.month_summary.title, " résultat ", r.month_summary.income_total - r.month_summary.expenses_total)
 			game.start_next_day())
 		# Teste les outils
 		var bank := Vector2i(-1, -1)
@@ -35,5 +37,9 @@ func _process(_delta: float) -> bool:
 		main.tool = "aerator"; main.apply_tool(Vector2i(86, 40))
 		main.tool = "demolish"; main.apply_tool(Vector2i(87, 41))
 		main.tool = "fill"; main.apply_tool(dig)
+		game.set_staff("garde", true)
+		game.set_staff("agent", true)
+		main.tool = "bench"; main.apply_tool(Vector2i(60, 75))
+		main.tool = "bin"; main.apply_tool(Vector2i(66, 75))
 		print("pontons ", game.pontons, " eau ", game.water_tiles, " argent ", game.money)
 	return days_seen >= 15 or frames > 20000

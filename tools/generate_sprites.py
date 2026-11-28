@@ -212,6 +212,62 @@ fish("tanche", 10, 5, hexc("5f7a3a"), hexc("7d9a50"), hexc("4a6030"))
 fish("perche", 10, 5, hexc("8aa83a"), hexc("c8d070"), hexc("d8603a"), stripes=[5, 7])
 fish("carpe", 14, 7, hexc("b8873a"), hexc("d8aa58"), hexc("8a5a2a"))
 
+# ---------------------------------------------------------------- commerces et confort
+# Banc : 12 x 4 (3 x 1 cases)
+bench = new(12, 4)
+rect(bench, 0, 0, 12, 2, hexc("a8743f"))
+rect(bench, 0, 1, 12, 1, hexc("8a5a2e"))
+rect(bench, 1, 2, 1, 2, hexc("4a2e16"))
+rect(bench, 10, 2, 1, 2, hexc("4a2e16"))
+save(bench, "bench")
+
+# Poubelle : 8 x 8 (2 x 2 cases)
+binimg = new(8, 8)
+disc(binimg, 4, 5, 3.2, (20, 40, 20, 80))
+rect(binimg, 1, 2, 6, 5, hexc("4a6a3a"))
+rect(binimg, 1, 1, 6, 1, hexc("6a8a5a"))
+rect(binimg, 3, 0, 2, 1, hexc("6a8a5a"))
+rect(binimg, 2, 3, 1, 3, hexc("3a5a2a"))
+rect(binimg, 5, 3, 1, 3, hexc("3a5a2a"))
+save(binimg, "bin")
+
+# Boutique d'appâts : 16 x 16 (4 x 4 cases)
+shop = new(16, 16)
+rect(shop, 1, 3, 14, 12, hexc("5a6a7a"))           # toit gris-bleu
+for j in range(3, 15, 2):
+    rect(shop, 1, j, 14, 1, hexc("4a5a6a"))
+rect(shop, 2, 12, 12, 4, hexc("d8c8a0"))           # façade
+rect(shop, 6, 12, 4, 4, hexc("5a3a1e"))
+rect(shop, 0, 11, 16, 2, hexc("e8e0d0"))           # auvent rayé
+for i in range(0, 16, 4):
+    rect(shop, i, 11, 2, 2, hexc("3a7ab8"))
+rect(shop, 4, 0, 8, 3, hexc("e8dcc0"))             # enseigne poisson
+rect(shop, 6, 1, 4, 1, hexc("3a7ab8"))
+save(shop, "boutique")
+
+# Buvette : 24 x 16 (6 x 4 cases), avec terrasse
+bar = new(24, 16)
+rect(bar, 1, 1, 14, 11, hexc("2f7a5a"))            # toit vert
+for j in range(1, 12, 2):
+    rect(bar, 1, j, 14, 1, hexc("276a4c"))
+rect(bar, 2, 11, 12, 5, hexc("e0cfa8"))
+rect(bar, 5, 12, 6, 2, hexc("8cc3e0"))             # comptoir
+rect(bar, 0, 10, 16, 2, hexc("f0f0e0"))
+for i in range(0, 16, 4):
+    rect(bar, i, 10, 2, 2, hexc("d84a3a"))
+for (x, y) in [(18, 4), (19, 11)]:                 # tables avec parasol
+    disc(bar, x + 1.5, y + 1.5, 3.2, hexc("e8c84a"))
+    disc(bar, x + 1.5, y + 1.5, 1.2, hexc("d84a3a"))
+save(bar, "buvette")
+
+# Petites étoiles pour les avis (7 x 7)
+for name, col in [("star_full", "f0c94a"), ("star_empty", "4a5260")]:
+    st = new(7, 7)
+    from PIL import ImageDraw
+    ImageDraw.Draw(st).polygon([(3, 0), (4, 2), (6, 2), (5, 4), (6, 6), (3, 5), (0, 6), (1, 4), (0, 2), (2, 2)],
+                               fill=hexc(col))
+    save(st, name)
+
 # ---------------------------------------------------------------- icônes 16 x 16
 def icon(name, draw):
     i = new(16, 16)
@@ -309,10 +365,36 @@ def ic_manage(i):  # carnet
         rect(i, 6, y, 5, 1, hexc("8a7a60"))
 
 
+
+def ic_from(name, scale=1):
+    def f(i):
+        p = Image.open(os.path.join(OUT, name + ".png"))
+        if scale != 1:
+            p = p.resize((p.width * scale, p.height * scale), Image.NEAREST)
+        p.thumbnail((16, 16), Image.NEAREST)
+        i.paste(p, ((16 - p.width) // 2, (16 - p.height) // 2), p)
+    return f
+
+
+def ic_finance(i):
+    rect(i, 2, 3, 12, 10, hexc("e8dcc0"))
+    rect(i, 2, 3, 12, 2, hexc("3a7ab8"))
+    for k, h in enumerate([3, 5, 4, 7]):
+        rect(i, 4 + k * 2 + k // 2, 12 - h, 2, h, hexc("4fa346"))
+
+
+def ic_reviews(i):
+    rect(i, 1, 2, 14, 9, hexc("f0f0e8"))
+    rect(i, 3, 11, 3, 2, hexc("f0f0e8"))
+    for x in (3, 7, 11):
+        rect(i, x, 5, 2, 2, hexc("f0c94a"))
+
 for n, d in [("observe", ic_observe), ("dig", ic_dig), ("fill", ic_fill), ("ponton", ic_ponton),
              ("plant", ic_plant), ("aerator", ic_aer), ("demolish", ic_demolish), ("coin", ic_coin),
              ("health", ic_health), ("star", ic_star), ("person", ic_person), ("fish", ic_fish),
-             ("manage", ic_manage)]:
+             ("manage", ic_manage), ("bench", ic_from("bench")), ("bin", ic_from("bin", 2)),
+             ("boutique", ic_from("boutique")), ("buvette", ic_from("buvette")), ("finance", ic_finance),
+             ("reviews", ic_reviews)]:
     icon(n, d)
 
 print("Sprites générés dans", os.path.abspath(OUT))
