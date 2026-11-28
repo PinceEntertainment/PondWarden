@@ -247,11 +247,12 @@ func update_tool_hint() -> void:
 func _describe_cell(c: Vector2i) -> String:
 	if main.in_accueil(c):
 		return "Accueil : les pêcheurs y achètent leur licence"
-	if main.objects.has(c):
-		match main.objects[c]:
+	if main.occ.has(c):
+		var a: Vector2i = main.object_at(c)
+		match main.objects[a]:
 			"ponton":
 				for f in main.fisher_root.get_children():
-					if f.spot == c:
+					if f.spot == a:
 						return "Ponton occupé : %d prise(s) pour l'instant" % f.catches
 				return "Ponton libre"
 			"plant":

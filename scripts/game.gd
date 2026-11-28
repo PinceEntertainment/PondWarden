@@ -23,22 +23,22 @@ const DEFAULT_LICENSE := 10
 const KEEP_CHANCE := 0.35           # chance qu'un pêcheur garde un poisson pris
 
 const COSTS := {
-	"dig": 8,
-	"fill": 5,
+	"dig": 1,
+	"fill": 1,
 	"ponton": 150,
 	"plant": 15,
 	"aerator": 400,
 }
 
-## Une « unité d'eau » = 4 cases de 8 pixels. Les capacités des espèces
-## sont données par unité d'eau.
-const CELLS_PER_UNIT := 4.0
+## Une « unité d'eau » regroupe plusieurs cases d'eau. Les capacités des
+## espèces sont données par unité d'eau (l'étang de départ en compte ~57).
+const CELLS_PER_UNIT := 56.0
 
 ## Les espèces du prototype.
 ##  price    : prix d'achat d'un poisson pour rempoissonner
 ##  batch    : nombre de poissons achetés par clic
 ##  repro    : croissance par journée quand il reste de la place
-##  capacity : nombre de poissons qu'une unité d'eau (4 cases) peut nourrir
+##  capacity : nombre de poissons qu'une unité d'eau peut nourrir
 ##  value    : plaisir procuré au pêcheur quand il en prend un
 ##  catch    : facilité à être pris (par poisson)
 const SPECIES := {

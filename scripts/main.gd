@@ -1,13 +1,15 @@
 extends Node2D
 ## La carte : grille de cases, étang, constructions et arrivée des pêcheurs.
 ##
-## Le terrain est dessiné case par case dans _draw(). La vie de l'étang
-## (remous, bulles), les constructions et les pêcheurs sont dessinés par des
-## nœuds enfants.
+## Le terrain est peint dans une image (une case = 4 x 4 pixels), mise à jour
+## seulement autour des cases modifiées. La vie de l'étang (remous, bulles),
+## les constructions et les pêcheurs sont dessinés par des nœuds enfants.
 
-const TILE := 8          # taille d'une case en pixels
-const W := 80            # largeur de la carte, en cases
-const H := 46            # hauteur de la carte, en cases
+const TILE := 4          # taille d'une case en pixels
+const W := 160           # largeur de la carte, en cases
+const H := 92            # hauteur de la carte, en cases
+const TREE_SIZE := 6     # un arbre occupe 6 x 6 cases
+const PONTON_SPACING := 4  # distance minimale entre deux pontons, en cases
 
 enum T { GRASS, WATER, PATH, TREE }
 
@@ -16,16 +18,21 @@ const WaterLife := preload("res://scripts/water_life.gd")
 const BuildLayer := preload("res://scripts/build_layer.gd")
 const Hud := preload("res://scripts/hud.gd")
 
+## Taille au sol de chaque construction, en cases (le coin haut-gauche est l'ancre).
+const FOOTPRINT := {"ponton": Vector2i(1, 1), "plant": Vector2i(2, 2), "aerator": Vector2i(2, 2)}
+
 var tiles: PackedInt32Array
 var variants: PackedInt32Array        # variante d'herbe pour chaque case
-var objects: Dictionary = {}          # Vector2i -> "ponton" | "plant" | "aerator"
-var trees: Array = []                 # coin haut-gauche de chaque arbre (2 x 2 cases)
-var accueil_rect := Rect2i(6, 30, 6, 4)
-var accueil_door := Vector2i(9, 34)
-var entrance := Vector2i(9, H - 1)
+var objects: Dictionary = {}          # ancre (Vector2i) -> "ponton" | "plant" | "aerator"
+var occ: Dictionary = {}              # case occupée (Vector2i) -> ancre de la construction
+var trees: Array = []                 # coin haut-gauche de chaque arbre
+var accueil_rect := Rect2i(10, 58, 12, 8)
+var accueil_door := Vector2i(16, 66)
+var entrance := Vector2i(16, H - 1)
 
 var tool: String = "observe"
 var hover_cell := Vector2i(-1, -1)
+var painting := false                 # bouton gauche maintenu (creuser / remblayer en glissant)
 var arrival_acc := 0.0
 
 var astar := AStarGrid2D.new()
@@ -36,6 +43,9 @@ var overlay: Node2D
 var hud: CanvasLayer
 
 var tex := {}
+var src_img := {}                     # images sources du terrain (8 x 8)
+var terrain_img: Image
+var terrain_tex: ImageTexture
 
 
 func _ready() -> void:
@@ -43,6 +53,10 @@ func _ready() -> void:
 	for n in ["grass_0", "grass_1", "grass_2", "bank", "path", "water", "water_shallow", "tree",
 			"ponton", "accueil", "plant", "aerator"]:
 		tex[n] = load("res://assets/sprites/%s.png" % n)
+	for n in ["grass_0", "grass_1", "grass_2", "bank", "path", "water", "water_shallow"]:
+		var img: Image = tex[n].get_image()
+		img.convert(Image.FORMAT_RGBA8)
+		src_img[n] = img
 
 	_generate_map()
 
@@ -65,6 +79,11 @@ func _ready() -> void:
 
 	Game.day_ended.connect(_on_day_ended)
 	Game.day_started.connect(_on_day_started)
+
+	_setup_astar()
+	terrain_img = Image.create(W * TILE, H * TILE, false, Image.FORMAT_RGBA8)
+	_repaint(Rect2i(0, 0, W, H))
+	terrain_tex = ImageTexture.create_from_image(terrain_img)
 	_refresh_world()
 
 
@@ -102,10 +121,6 @@ func in_accueil(c: Vector2i) -> bool:
 const DIRS := [Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0)]
 
 
-const DIRS8 := [Vector2i(0, -1), Vector2i(1, -1), Vector2i(1, 0), Vector2i(1, 1),
-	Vector2i(0, 1), Vector2i(-1, 1), Vector2i(-1, 0), Vector2i(-1, -1)]
-
-
 ## Une case de terre est une « berge » si elle touche l'eau (haut, bas, gauche, droite).
 func is_bank(c: Vector2i) -> bool:
 	if not is_land(c):
@@ -117,15 +132,28 @@ func is_bank(c: Vector2i) -> bool:
 
 
 ## Direction de l'eau vue depuis une case de berge (pour orienter un ponton).
+## On choisit le côté qui a le plus d'eau devant lui.
 func water_dir(c: Vector2i) -> Vector2i:
+	var best := Vector2i(0, -1)
+	var best_n := -1
 	for d in DIRS:
-		if is_water(c + d):
-			return d
-	return Vector2i(0, -1)
+		var n := 0
+		for k in range(1, 6):
+			if is_water(c + d * k):
+				n += 1
+		if n > best_n:
+			best_n = n
+			best = d
+	return best
 
 
 func cell_center(c: Vector2i) -> Vector2:
 	return Vector2(c * TILE) + Vector2(TILE, TILE) * 0.5
+
+
+## Construction présente sur une case (renvoie son ancre, ou (-1, -1)).
+func object_at(c: Vector2i) -> Vector2i:
+	return occ.get(c, Vector2i(-1, -1))
 
 
 func _generate_map() -> void:
@@ -138,60 +166,90 @@ func _generate_map() -> void:
 			var c := Vector2i(x, y)
 			set_tile(c, T.GRASS)
 			variants[idx(c)] = rng.randi_range(0, 2) if rng.randf() < 0.35 else 0
-	# Petit étang aux bords irréguliers, au centre
-	var center := Vector2(40.0, 19.0)
+	# L'étang : grand, aux bords irréguliers, au centre de l'écran
+	var center := Vector2(82.0, 40.0)
 	for y in H:
 		for x in W:
-			var v := Vector2((x + 0.5 - center.x) / 11.0, (y + 0.5 - center.y) / 6.5)
+			var v := Vector2((x + 0.5 - center.x) / 42.0, (y + 0.5 - center.y) / 25.0)
 			var ang := v.angle()
-			var radius := 1.0 + 0.10 * sin(ang * 3.0 + 1.0) + 0.06 * sin(ang * 5.0 + 2.0)
+			var radius := 1.0 + 0.09 * sin(ang * 2.0 + 0.6) + 0.06 * sin(ang * 3.0 + 2.0) \
+				+ 0.035 * sin(ang * 7.0 + 1.0)
 			if v.length() <= radius:
 				set_tile(Vector2i(x, y), T.WATER)
-	# Chemin depuis l'entrée (en bas) jusqu'à l'accueil, puis vers l'étang
+	# Chemin (2 cases de large) depuis l'entrée jusqu'à l'accueil, puis vers l'étang
 	for y in range(accueil_door.y, H):
-		set_tile(Vector2i(entrance.x, y), T.PATH)
-	for x in range(entrance.x, 30):
-		set_tile(Vector2i(x, accueil_door.y), T.PATH)
-	# Arbres (2 x 2 cases) : bordure de la carte et quelques arbres isolés
-	for ay in range(2, H - 1, 2):
-		for ax in range(0, W - 1, 2):
-			var border := ay <= 5 or ax <= 3 or ax >= W - 5 or ay >= H - 4
-			if border and rng.randf() < 0.9:
-				_try_add_tree(Vector2i(ax, ay))
-			elif not border and rng.randf() < 0.025:
-				_try_add_tree(Vector2i(ax + rng.randi_range(0, 1), ay + rng.randi_range(0, 1)))
-	# Deux pontons de départ : au sud et à l'ouest de l'étang
-	for start in [[Vector2i(40, 19), Vector2i(0, 1)], [Vector2i(40, 19), Vector2i(-1, 0)]]:
-		var c: Vector2i = start[0]
+		for dx in 2:
+			set_tile(Vector2i(entrance.x + dx, y), T.PATH)
+	var x := entrance.x
+	var y := accueil_door.y
+	# Le chemin file vers l'est puis remonte vers l'étang jusqu'à sa berge
+	while x < 62:
+		for dy in 2:
+			set_tile(Vector2i(x, y + dy), T.PATH)
+		x += 1
+	while y > 0 and not is_water(Vector2i(x, y - 4)) and not is_water(Vector2i(x + 1, y - 4)):
+		for dx in 2:
+			set_tile(Vector2i(x + dx - 1, y), T.PATH)
+		y -= 1
+	# Arbres : bordure de la carte et quelques arbres isolés
+	for ay in range(4, H - 3, 4):
+		for ax in range(-2, W - 2, 4):
+			var border := ay <= 8 or ax <= 6 or ax >= W - 10 or ay >= H - 8
+			if border and rng.randf() < 0.85:
+				_try_add_tree(Vector2i(ax + rng.randi_range(0, 2), ay + rng.randi_range(0, 2)))
+			elif not border and rng.randf() < 0.015:
+				_try_add_tree(Vector2i(ax + rng.randi_range(0, 2), ay + rng.randi_range(0, 2)))
+	# Trois pontons de départ : au sud, à l'ouest et au nord-est de l'étang
+	for dir in [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, -1)]:
+		var c := Vector2i(center)
 		while is_water(c):
-			c += start[1]
+			c += dir
+		# En diagonale, on peut tomber sur une case qui ne touche l'eau qu'en coin
+		if not is_bank(c):
+			c -= Vector2i(dir.x, 0)
 		if is_bank(c):
-			objects[c] = "ponton"
+			_place(c, "ponton")
 
 
-## Ajoute un arbre si les 4 cases sont de l'herbe libre, loin de l'eau et de l'accueil.
+## Ajoute un arbre si sa zone est de l'herbe libre, loin de l'eau et de l'accueil.
 func _try_add_tree(a: Vector2i) -> void:
-	var zone := Rect2i(a - Vector2i(1, 1), Vector2i(4, 4))
-	for y in range(zone.position.y, zone.end.y):
-		for x in range(zone.position.x, zone.end.x):
-			var c := Vector2i(x, y)
-			if in_map(c) and (tile(c) == T.WATER or tile(c) == T.PATH or in_accueil(c)):
-				return
-	if accueil_rect.grow(2).intersects(Rect2i(a, Vector2i(2, 2))):
+	var r := Rect2i(a, Vector2i(TREE_SIZE, TREE_SIZE))
+	if accueil_rect.grow(3).intersects(r):
 		return
-	for dy in 2:
-		for dx in 2:
-			var c := a + Vector2i(dx, dy)
-			if not in_map(c) or tile(c) != T.GRASS:
+	for y in range(r.position.y - 2, r.end.y + 2):
+		for x in range(r.position.x - 2, r.end.x + 2):
+			var c := Vector2i(x, y)
+			if in_map(c) and (tile(c) == T.WATER or tile(c) == T.PATH):
 				return
-	for dy in 2:
-		for dx in 2:
-			set_tile(a + Vector2i(dx, dy), T.TREE)
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			var c := Vector2i(x, y)
+			if in_map(c) and tile(c) != T.GRASS:
+				return
+	for y in range(r.position.y, r.end.y):
+		for x in range(r.position.x, r.end.x):
+			if in_map(Vector2i(x, y)):
+				set_tile(Vector2i(x, y), T.TREE)
 	trees.append(a)
 
 
-## Recalcule tout ce qui dépend de la carte après une modification.
-func _refresh_world() -> void:
+func _place(anchor: Vector2i, what: String) -> void:
+	objects[anchor] = what
+	var fp: Vector2i = FOOTPRINT[what]
+	for dy in fp.y:
+		for dx in fp.x:
+			occ[anchor + Vector2i(dx, dy)] = anchor
+
+
+func _remove(anchor: Vector2i) -> void:
+	var fp: Vector2i = FOOTPRINT[objects[anchor]]
+	for dy in fp.y:
+		for dx in fp.x:
+			occ.erase(anchor + Vector2i(dx, dy))
+	objects.erase(anchor)
+
+
+func _setup_astar() -> void:
 	astar.region = Rect2i(0, 0, W, H)
 	astar.cell_size = Vector2(TILE, TILE)
 	astar.offset = Vector2(TILE, TILE) * 0.5
@@ -199,30 +257,30 @@ func _refresh_world() -> void:
 	astar.update()
 	for y in H:
 		for x in W:
-			var c := Vector2i(x, y)
-			var solid := tile(c) == T.WATER or tile(c) == T.TREE or in_accueil(c)
-			astar.set_point_solid(c, solid)
-			# Les chemins coûtent moins cher : les pêcheurs les préfèrent
-			astar.set_point_weight_scale(c, 0.5 if tile(c) == T.PATH else 1.0)
+			_update_astar_cell(Vector2i(x, y))
 
+
+func _update_astar_cell(c: Vector2i) -> void:
+	var solid := tile(c) == T.WATER or tile(c) == T.TREE or in_accueil(c)
+	astar.set_point_solid(c, solid)
+	# Les chemins coûtent moins cher : les pêcheurs les préfèrent
+	astar.set_point_weight_scale(c, 0.5 if tile(c) == T.PATH else 1.0)
+
+
+## Recalcule les compteurs (eau, plantes...) après une modification.
+func _refresh_world() -> void:
 	var water := 0
-	var n_plants := 0
-	var n_aer := 0
-	var n_pontons := 0
 	for t in tiles:
 		if t == T.WATER:
 			water += 1
-	for c in objects:
-		match objects[c]:
-			"plant": n_plants += 1
-			"aerator": n_aer += 1
-			"ponton": n_pontons += 1
+	var counts := {"plant": 0, "aerator": 0, "ponton": 0}
+	for a in objects:
+		counts[objects[a]] += 1
 	Game.water_tiles = water
-	Game.plants = n_plants
-	Game.aerators = n_aer
-	Game.pontons = n_pontons
+	Game.plants = counts.plant
+	Game.aerators = counts.aerator
+	Game.pontons = counts.ponton
 	Game.stats_changed.emit()
-	queue_redraw()
 	build_layer.queue_redraw()
 	water_life.on_map_changed()
 
@@ -235,32 +293,49 @@ func find_path(from: Vector2i, to: Vector2i) -> PackedVector2Array:
 
 # ------------------------------------------------------------------ dessin du terrain
 func _draw() -> void:
-	for y in H:
-		for x in W:
+	draw_texture(terrain_tex, Vector2.ZERO)
+
+
+## Distance (en cases, jusqu'à `r_max`) à la case la plus proche de l'autre type
+## (eau pour une case de terre, terre pour une case d'eau).
+func _shore_dist(c: Vector2i, r_max: int) -> int:
+	var water := is_water(c)
+	for r in range(1, r_max + 1):
+		for dy in range(-r, r + 1):
+			for dx in range(-r, r + 1):
+				if absi(dx) != r and absi(dy) != r:
+					continue
+				var n := c + Vector2i(dx, dy)
+				if in_map(n) and is_water(n) != water:
+					return r
+	return r_max + 1
+
+
+## Repeint la zone donnée (en cases) dans l'image du terrain.
+func _repaint(area: Rect2i) -> void:
+	area = area.intersection(Rect2i(0, 0, W, H))
+	for y in range(area.position.y, area.end.y):
+		for x in range(area.position.x, area.end.x):
 			var c := Vector2i(x, y)
-			var pos := Vector2(c * TILE)
+			var n := ""
 			match tile(c):
 				T.WATER:
-					var edge := false
-					for d in DIRS8:
-						if in_map(c + d) and is_land(c + d):
-							edge = true
-					draw_texture(tex.water_shallow if edge else tex.water, pos)
+					n = "water_shallow" if _shore_dist(c, 2) <= 2 else "water"
 				T.PATH:
-					draw_texture(tex.path, pos)
+					n = "path"
 				_:
-					if _near_water(c):
-						draw_texture(tex.bank, pos)
-					else:
-						draw_texture(tex["grass_%d" % variants[idx(c)]], pos)
+					n = "bank" if _shore_dist(c, 2) <= 2 else "grass_%d" % variants[idx(c)]
+			# Les textures font 8 x 8 : on prend le morceau qui correspond à la position,
+			# pour que le motif soit continu d'une case à l'autre.
+			var src := Rect2i((x * TILE) % 8, (y * TILE) % 8, TILE, TILE)
+			terrain_img.blit_rect(src_img[n], src, Vector2i(x * TILE, y * TILE))
 
 
-## Pour le dessin : une case de terre qui touche l'eau, même en diagonale.
-func _near_water(c: Vector2i) -> bool:
-	for d in DIRS8:
-		if is_water(c + d):
-			return true
-	return false
+func _terrain_changed(c: Vector2i) -> void:
+	_update_astar_cell(c)
+	_repaint(Rect2i(c - Vector2i(3, 3), Vector2i(7, 7)))
+	terrain_tex.update(terrain_img)
+	queue_redraw()
 
 
 # ------------------------------------------------------------------ outils
@@ -274,66 +349,82 @@ func check_tool(c: Vector2i) -> String:
 		"observe":
 			return ""
 		"dig":
-			if tile(c) != T.GRASS or in_accueil(c) or objects.has(c):
+			if tile(c) != T.GRASS or in_accueil(c) or occ.has(c):
 				reason = "Creuse sur de l'herbe libre"
 			elif not is_bank(c):
 				reason = "L'étang s'agrandit à partir de la berge"
-			elif c.y >= H - 4 or c.y <= 4 or c.x <= 3 or c.x >= W - 4:
+			elif c.y >= H - 6 or c.y <= 7 or c.x <= 5 or c.x >= W - 6:
 				reason = "Trop près du bord"
 		"fill":
 			if not is_water(c):
 				reason = "Remblaie une case d'eau"
-			elif objects.has(c):
+			elif occ.has(c):
 				reason = "Retire d'abord ce qui est posé dessus"
-			elif Game.water_tiles <= 24:
+			elif Game.water_tiles <= 200:
 				reason = "L'étang ne peut pas être plus petit"
-			else:
-				for d in DIRS:
-					if objects.get(c + d, "") == "ponton":
-						reason = "Un ponton donne sur cette case"
+			elif _ponton_near(c, 6):
+				reason = "Trop près d'un ponton"
 		"ponton":
-			if tile(c) != T.GRASS or in_accueil(c) or objects.has(c):
+			if tile(c) != T.GRASS or in_accueil(c) or occ.has(c):
 				reason = "Pose le ponton sur une berge libre"
 			elif not is_bank(c):
 				reason = "Un ponton se pose sur la berge"
+			elif _ponton_near(c, PONTON_SPACING):
+				reason = "Trop près d'un autre ponton"
 		"plant", "aerator":
-			if not is_water(c) or objects.has(c):
-				reason = "Se pose dans l'eau, sur une case libre"
+			for dy in 2:
+				for dx in 2:
+					var n := c + Vector2i(dx, dy)
+					if not is_water(n) or occ.has(n):
+						reason = "Se pose dans l'eau, sur 2 x 2 cases libres"
 		"demolish":
-			if not objects.has(c):
+			if not occ.has(c):
 				reason = "Rien à démolir ici"
 	if reason == "" and cost > 0 and not Game.can_afford(cost):
 		reason = "Pas assez d'argent"
 	return reason
 
 
-func apply_tool(c: Vector2i) -> void:
+func _ponton_near(c: Vector2i, dist: int) -> bool:
+	for a in objects:
+		if objects[a] == "ponton" and maxi(absi(a.x - c.x), absi(a.y - c.y)) < dist:
+			return true
+	return false
+
+
+## Applique l'outil sur une case. `quiet` : pas de message d'erreur (en glissant).
+func apply_tool(c: Vector2i, quiet := false) -> void:
 	if tool == "observe":
 		return
 	var reason := check_tool(c)
 	if reason != "":
-		Game.notify.emit(reason, Color(1, 0.6, 0.5))
+		if not quiet:
+			Game.notify.emit(reason, Color(1, 0.6, 0.5))
 		return
 	var cost: int = Game.COSTS.get(tool, 0)
 	match tool:
 		"dig":
 			set_tile(c, T.WATER)
+			_terrain_changed(c)
 		"fill":
 			set_tile(c, T.GRASS)
+			_terrain_changed(c)
 		"ponton", "plant", "aerator":
-			objects[c] = tool
+			_place(c, tool)
 		"demolish":
-			var what: String = objects[c]
-			objects.erase(c)
+			var a := object_at(c)
+			var what: String = objects[a]
+			_remove(a)
 			var refund: int = Game.COSTS[what] / 2
 			Game.earn(refund, "refund")
-			float_text(cell_center(c), "+%d €" % refund, Color(0.6, 1, 0.6))
+			float_text(cell_center(a), "+%d €" % refund, Color(0.6, 1, 0.6))
 			for f in fisher_root.get_children():
-				if f.spot == c:
+				if f.spot == a:
 					f.leave()
 	if cost > 0:
 		Game.spend(cost, "build")
-		float_text(cell_center(c), "-%d €" % cost, Color(1, 0.7, 0.5))
+		if not quiet:
+			float_text(cell_center(c), "-%d €" % cost, Color(1, 0.7, 0.5))
 	_refresh_world()
 
 
@@ -343,17 +434,26 @@ func set_tool(t: String) -> void:
 	hud.update_tool_hint()
 
 
+func _mouse_cell() -> Vector2i:
+	return Vector2i((get_global_mouse_position() / TILE).floor())
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
-		var c := Vector2i((get_global_mouse_position() / TILE).floor())
+		var c := _mouse_cell()
 		if c != hover_cell:
 			hover_cell = c
 			overlay.queue_redraw()
 			hud.update_tool_hint()
-	elif event is InputEventMouseButton and event.pressed:
+			# Creuser et remblayer se font aussi en glissant la souris
+			if painting and (tool == "dig" or tool == "fill"):
+				apply_tool(c, true)
+	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
-			apply_tool(Vector2i((get_global_mouse_position() / TILE).floor()))
-		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			painting = event.pressed
+			if event.pressed:
+				apply_tool(_mouse_cell())
+		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 			set_tool("observe")
 	elif event is InputEventKey and event.pressed and not event.echo:
 		match event.keycode:
@@ -373,10 +473,16 @@ func _draw_overlay() -> void:
 	if tool == "observe" or not in_map(hover_cell):
 		return
 	var ok := check_tool(hover_cell) == ""
-	var col := Color(0.4, 1, 0.5, 0.35) if ok else Color(1, 0.35, 0.3, 0.35)
-	var r := Rect2(Vector2(hover_cell * TILE), Vector2(TILE, TILE))
+	var col := Color(0.4, 1, 0.5, 0.45) if ok else Color(1, 0.35, 0.3, 0.45)
+	if tool == "demolish" and occ.has(hover_cell):
+		var a := object_at(hover_cell)
+		var fp: Vector2i = FOOTPRINT[objects[a]]
+		overlay.draw_rect(Rect2(Vector2(a * TILE), Vector2(fp * TILE)).grow(1), col, false, 1.0)
+		return
+	var size := Vector2i(2, 2) if tool == "plant" or tool == "aerator" else Vector2i(1, 1)
+	var r := Rect2(Vector2(hover_cell * TILE), Vector2(size * TILE))
 	overlay.draw_rect(r, col)
-	overlay.draw_rect(r, Color(col, 0.9), false, 1.0)
+	overlay.draw_rect(r.grow(1), Color(col, 0.9), false, 1.0)
 
 
 func float_text(pos: Vector2, text: String, color: Color) -> void:
@@ -404,8 +510,7 @@ func _process(delta: float) -> void:
 		arrival_acc += Game.arrival_rate() * gd / Game.SECONDS_PER_HOUR
 		while arrival_acc >= 1.0:
 			arrival_acc -= 1.0
-			if randf() < 1.0:
-				_spawn_fisher()
+			_spawn_fisher()
 	Game.fishers_present = fisher_root.get_child_count()
 
 

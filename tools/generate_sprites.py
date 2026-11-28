@@ -84,23 +84,28 @@ speckle(shallow, [hexc("3a7cac"), hexc("4b93c4")], 8, 6)
 save(shallow, "water_shallow")
 
 # ---------------------------------------------------------------- décor
-# Un arbre occupe 2 x 2 cases (16 x 16 pixels)
-tree = new(16, 16)
-disc(tree, 8.5, 10, 6, (20, 50, 20, 90))            # ombre
-disc(tree, 8, 8, 6.5, hexc("2f6b2a"))
-disc(tree, 7, 7, 5, hexc("3f8a35"))
-disc(tree, 6, 6, 2.5, hexc("5aa84a"))
+# Un arbre occupe 6 x 6 cases (24 x 24 pixels)
+tree = new(24, 24)
+disc(tree, 13, 14.5, 9.5, (20, 50, 20, 90))         # ombre
+disc(tree, 12, 12, 10, hexc("2f6b2a"))
+disc(tree, 10.5, 10.5, 8, hexc("3f8a35"))
+disc(tree, 15, 9, 4, hexc("3f8a35"))
+disc(tree, 8.5, 8, 3.5, hexc("5aa84a"))
+disc(tree, 14, 7, 2, hexc("5aa84a"))
+speckle(tree, [], 0, 7)
+for (x, y) in [(6, 13), (11, 16), (16, 13), (9, 5)]:
+    px(tree, x, y, hexc("2f6b2a"))
 save(tree, "tree")
 
-# Ponton : 8 x 16, orienté vers le HAUT. La moitié basse est sur la berge,
-# la moitié haute avance sur l'eau. Le jeu le tourne vers l'eau.
-ponton = new(8, 16)
-for j in range(0, 16):
+# Ponton : 8 x 24, orienté vers le HAUT. Le bas touche la berge, le reste
+# avance sur l'eau. Le jeu le tourne vers l'eau.
+ponton = new(8, 24)
+for j in range(0, 24):
     c = hexc("8a5a2e") if j % 3 == 2 else hexc("a8743f")
     rect(ponton, 1, j, 6, 1, c)
-rect(ponton, 1, 0, 1, 16, hexc("6e4522"))
-rect(ponton, 6, 0, 1, 16, hexc("6e4522"))
-for (x, y) in [(1, 0), (6, 0), (1, 7), (6, 7)]:
+rect(ponton, 1, 0, 1, 24, hexc("6e4522"))
+rect(ponton, 6, 0, 1, 24, hexc("6e4522"))
+for (x, y) in [(0, 1), (7, 1), (0, 11), (7, 11)]:   # pieux
     px(ponton, x, y, hexc("4a2e16"))
 save(ponton, "ponton")
 
@@ -137,19 +142,19 @@ px(aer, 1, 1, hexc("cfe8f6"))
 px(aer, 6, 6, hexc("cfe8f6"))
 save(aer, "aerator")
 
-# ---------------------------------------------------------------- pêcheurs (8 x 12, vus du dessus)
+# ---------------------------------------------------------------- pêcheurs (6 x 9, vus du dessus)
 for i, (shirt, hat) in enumerate([("3f6fb5", "c94a3a"), ("6a9a3a", "e0c24a"), ("b5653f", "3a4f7a"), ("8a5ab0", "e8e0d0")]):
-    f = new(8, 12)
-    disc(f, 4, 9.5, 3, (20, 40, 20, 80))          # ombre
-    rect(f, 1, 4, 6, 6, hexc(shirt))              # corps
-    rect(f, 1, 9, 6, 1, hexc("2a2a2a"))
-    rect(f, 0, 5, 1, 3, hexc("f0c8a0"))           # bras
-    rect(f, 7, 5, 1, 3, hexc("f0c8a0"))
-    disc(f, 4, 3, 2.6, hexc("f0c8a0"))           # tête
-    disc(f, 4, 2.5, 2.6, hexc(hat))               # chapeau
-    rect(f, 1, 3, 6, 1, hexc(hat))
-    rect(f, 2, 10, 1, 2, hexc("3a3a5a"))          # jambes
-    rect(f, 5, 10, 1, 2, hexc("3a3a5a"))
+    f = new(6, 9)
+    rect(f, 1, 8, 4, 1, (20, 40, 20, 90))         # ombre
+    rect(f, 1, 3, 4, 4, hexc(shirt))              # corps
+    px(f, 0, 4, hexc("f0c8a0"))                   # bras
+    px(f, 5, 4, hexc("f0c8a0"))
+    px(f, 0, 5, hexc("f0c8a0"))
+    px(f, 5, 5, hexc("f0c8a0"))
+    rect(f, 2, 2, 2, 1, hexc("f0c8a0"))           # visage
+    rect(f, 1, 0, 4, 2, hexc(hat))                # chapeau
+    rect(f, 2, 7, 1, 1, hexc("3a3a5a"))           # jambes
+    rect(f, 3, 7, 1, 1, hexc("3a3a5a"))
     save(f, "fisher_%d" % i)
 
 # ---------------------------------------------------------------- poissons (vus du dessus, tête à droite)
@@ -219,9 +224,9 @@ def ic_fill(i):  # tas de terre
 
 
 def ic_ponton(i):
-    p = Image.open(os.path.join(OUT, "ponton.png"))
-    rect(i, 1, 0, 14, 8, hexc("3f86b8"))
-    rect(i, 1, 8, 14, 8, hexc("c9a66b"))
+    p = Image.open(os.path.join(OUT, "ponton.png")).crop((0, 0, 8, 16))
+    rect(i, 1, 0, 14, 12, hexc("3f86b8"))
+    rect(i, 1, 12, 14, 4, hexc("c9a66b"))
     i.paste(p, (4, 0), p)
 
 

@@ -86,7 +86,7 @@ func _arrived() -> void:
 			_go_to(spot)
 		S.TO_SPOT:
 			state = S.FISHING
-			position += Vector2(main.water_dir(spot)) * 8.0   # au bout du ponton
+			position += Vector2(main.water_dir(spot)) * 18.0   # au bout du ponton
 		S.LEAVING:
 			queue_free()
 
@@ -141,14 +141,14 @@ func _give_review() -> void:
 func _draw() -> void:
 	if tex == null:
 		return
-	var off := Vector2(-4, -8)
+	var off := Vector2(-3, -7)
 	if state == S.FISHING:
 		var d: Vector2i = main.water_dir(spot)
-		var tip := Vector2(d) * 7.0 + Vector2(3, -2)
-		var float_pos := Vector2(d) * 15.0 + Vector2(sin(bob * 0.7) * 1.5, sin(bob * 1.3))
+		var tip := Vector2(d) * 6.0 + Vector2(2, -3)
+		var float_pos := Vector2(d) * 13.0 + Vector2(sin(bob * 0.7) * 1.5, sin(bob * 1.3))
 		if bite_flash > 0.0:
 			float_pos.y += sin(bob * 12.0) * 1.5
-		draw_line(Vector2(3, -2), tip, Color(0.35, 0.22, 0.1), 1.0)
+		draw_line(Vector2(2, -3), tip, Color(0.35, 0.22, 0.1), 1.0)
 		draw_line(tip, float_pos, Color(0.9, 0.9, 0.9, 0.6), 1.0)
 		draw_rect(Rect2(float_pos - Vector2(1, 1), Vector2(2, 2)), Color(0.95, 0.25, 0.2))
 		draw_rect(Rect2(float_pos - Vector2(1, 2), Vector2(2, 1)), Color(1, 1, 1))

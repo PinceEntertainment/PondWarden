@@ -21,11 +21,19 @@ func _process(_delta: float) -> bool:
 			print("Jour %d : argent %d, clients %d, perdus %d, prises %d (gardées %d), santé %d, note %.2f, stock %s, events %s" % [r.day, r.money_end, r.clients, r.lost, r.catches, r.kept, r.health_end, game.reputation(), str(r.stock_end), str(r.get("events", []))])
 			game.start_next_day())
 		# Teste les outils
-		main.tool = "ponton"; print(main.check_tool(Vector2i(40, 12))); main.apply_tool(Vector2i(40, 12))
-		main.tool = "dig"; main.apply_tool(Vector2i(52, 19))
-		main.tool = "plant"; main.apply_tool(Vector2i(40, 19))
-		main.tool = "aerator"; main.apply_tool(Vector2i(42, 18))
-		main.tool = "demolish"; main.apply_tool(Vector2i(42, 18))
-		main.tool = "fill"; main.apply_tool(Vector2i(52, 19))
+		var bank := Vector2i(-1, -1)
+		for x in range(120, 160):
+			if main.is_bank(Vector2i(x, 40)):
+				bank = Vector2i(x, 40)
+				break
+		main.tool = "ponton"; main.apply_tool(bank)
+		var dig := bank + Vector2i(0, 6)
+		while not main.is_bank(dig):
+			dig.x -= 1
+		main.tool = "dig"; main.apply_tool(dig)
+		main.tool = "plant"; main.apply_tool(Vector2i(82, 40))
+		main.tool = "aerator"; main.apply_tool(Vector2i(86, 40))
+		main.tool = "demolish"; main.apply_tool(Vector2i(87, 41))
+		main.tool = "fill"; main.apply_tool(dig)
 		print("pontons ", game.pontons, " eau ", game.water_tiles, " argent ", game.money)
 	return days_seen >= 15 or frames > 20000

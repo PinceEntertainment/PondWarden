@@ -19,13 +19,13 @@ func _draw() -> void:
 		var pos := Vector2(c * TILE)
 		match what:
 			"ponton":
-				# Le sprite (8 x 16) pointe vers le haut : on le tourne vers l'eau.
-				# Sa moitié basse reste sur la berge, sa moitié haute avance sur l'eau.
+				# Le sprite (8 x 24) pointe vers le haut : on le tourne vers l'eau.
+				# Son pied est sur la case de berge, le reste avance sur l'eau.
 				var d: Vector2i = main.water_dir(c)
 				var angle := Vector2(d).angle() + PI / 2.0
-				var center: Vector2 = main.cell_center(c) + Vector2(d) * (TILE * 0.5)
+				var center: Vector2 = main.cell_center(c) + Vector2(d) * 10.0
 				draw_set_transform(center, angle, Vector2.ONE)
-				draw_texture(tex.ponton, Vector2(-4, -8))
+				draw_texture(tex.ponton, Vector2(-4, -12))
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"plant":
 				draw_texture(tex.plant, pos)

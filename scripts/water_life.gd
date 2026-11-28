@@ -17,14 +17,15 @@ func on_map_changed() -> void:
 		for x in main.W:
 			var c := Vector2i(x, y)
 			# On évite les cases du bord : les remous se voient mieux au large.
-			if main.is_water(c) and main.is_water(c + Vector2i(1, 0)) and main.is_water(c - Vector2i(1, 0)):
+			if main.is_water(c) and main.is_water(c + Vector2i(3, 0)) and main.is_water(c - Vector2i(3, 0)) \
+					and main.is_water(c + Vector2i(0, 3)) and main.is_water(c - Vector2i(0, 3)):
 				water_cells.append(c)
 	effects = effects.filter(func(e): return main.is_water(Vector2i((e.pos / main.TILE).floor())))
 
 
 func _random_point() -> Vector2:
 	var c: Vector2i = water_cells.pick_random()
-	return Vector2(c * main.TILE) + Vector2(randf_range(1, 7), randf_range(1, 7))
+	return Vector2(c * main.TILE) + Vector2(randf_range(0, main.TILE), randf_range(0, main.TILE))
 
 
 ## Choisit une espèce au hasard, en proportion du stock.
