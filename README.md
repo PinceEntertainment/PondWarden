@@ -4,6 +4,7 @@ Jeu de gestion cosy : tu transformes un petit étang en domaine de pêche.
 ![Capture du prototype](docs/capture.png)
 
 Ce dépôt contient le **premier prototype jouable**, fait avec **Godot 4** (GDScript).
+La suite du projet, étape par étape, est dans la [feuille de route](ROADMAP.md).
 
 But du prototype : vérifier que la boucle de base est amusante.
 Les pêcheurs arrivent, paient leur licence, pêchent, puis repartent avec un avis.
