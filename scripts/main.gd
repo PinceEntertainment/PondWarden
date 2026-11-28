@@ -63,6 +63,13 @@ var build_layer: Node2D
 var fisher_root: Node2D
 var overlay: Node2D
 var hud: CanvasLayer
+var tint: CanvasModulate
+var selected_fisher: Node2D = null
+
+## Teinte de l'ambiance selon l'heure : aube fraîche, journée douce, soirée dorée puis crépuscule.
+const TINT_KEYS := [[6.0, Color(0.70, 0.68, 0.80)], [8.0, Color(0.84, 0.84, 0.86)],
+	[13.0, Color(0.90, 0.90, 0.88)], [17.5, Color(0.88, 0.82, 0.74)], [20.0, Color(0.70, 0.60, 0.64)],
+	[22.0, Color(0.46, 0.45, 0.60)]]
 
 var tex := {}
 var src_img := {}                     # images sources du terrain (8 x 8)
@@ -96,6 +103,27 @@ func _ready() -> void:
 	overlay = Node2D.new()
 	overlay.draw.connect(_draw_overlay)
 	add_child(overlay)
+
+	# Ambiance : une teinte qui suit l'heure et un léger assombrissement des bords
+	tint = CanvasModulate.new()
+	add_child(tint)
+	var vignette := Sprite2D.new()
+	var grad := Gradient.new()
+	grad.set_color(0, Color(0, 0, 0, 0))
+	grad.set_color(1, Color(0.02, 0.04, 0.03, 0.55))
+	grad.add_point(0.55, Color(0, 0, 0, 0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = grad
+	gt.fill = GradientTexture2D.FILL_RADIAL
+	gt.fill_from = Vector2(0.5, 0.5)
+	gt.fill_to = Vector2(1.05, 0.5)
+	gt.width = 160
+	gt.height = 92
+	vignette.texture = gt
+	vignette.centered = false
+	vignette.scale = Vector2(W * TILE / 160.0, H * TILE / 92.0)
+	vignette.z_index = 25
+	add_child(vignette)
 
 	hud = Hud.new()
 	hud.main = self
@@ -256,8 +284,8 @@ func _generate_map() -> void:
 					and rng.randf() < 0.35:
 				reeds.append({"c": c, "v": rng.randi_range(0, 1)})
 
-	# Trois pontons de départ : au sud, à l'ouest et au nord-est de l'étang
-	for dir in [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, -1)]:
+	# Cinq pontons de départ, répartis autour de l'étang
+	for dir in [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, -1), Vector2i(1, 1), Vector2i(-1, -1)]:
 		var c := Vector2i(center)
 		while is_water(c):
 			c += dir
@@ -417,6 +445,7 @@ func _refresh_world() -> void:
 	Game.bins = counts.bin
 	Game.has_buvette = counts.buvette > 0
 	Game.has_boutique = counts.boutique > 0
+	Game.cover = reeds.size()
 	Game.stats_changed.emit()
 	build_layer.queue_redraw()
 	water_life.on_map_changed()
@@ -599,7 +628,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			painting = event.pressed
 			if event.pressed:
-				apply_tool(_mouse_cell())
+				if tool == "observe":
+					select_fisher(fisher_at(get_global_mouse_position()))
+				else:
+					apply_tool(_mouse_cell())
 		elif event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
 			set_tool("observe")
 	elif event is InputEventKey and event.pressed and not event.echo:
@@ -613,7 +645,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			KEY_3:
 				Game.set_speed(4)
 			KEY_ESCAPE:
-				set_tool("observe")
+				if not hud.close_top_panel():
+					set_tool("observe")
+			KEY_G:
+				hud.open_manage(0)
 
 
 func _draw_overlay() -> void:
@@ -649,7 +684,45 @@ func float_text(pos: Vector2, text: String, color: Color) -> void:
 
 
 # ------------------------------------------------------------------ pêcheurs
+## Le pêcheur le plus proche du point (à quelques pixels près), ou null.
+func fisher_at(p: Vector2) -> Node2D:
+	var best: Node2D = null
+	var best_d := 8.0
+	for f in fisher_root.get_children():
+		if f.is_queued_for_deletion():
+			continue
+		var d: float = f.position.distance_to(p + Vector2(0, 3))   # le point de repère est aux pieds
+		if d < best_d:
+			best_d = d
+			best = f
+	return best
+
+
+func select_fisher(f: Node2D) -> void:
+	if is_instance_valid(selected_fisher):
+		selected_fisher.selected = false
+	selected_fisher = f
+	if f != null:
+		f.selected = true
+	hud.show_fisher(f)
+
+
+func _update_tint() -> void:
+	var h := Game.hour
+	var col: Color = TINT_KEYS[0][1]
+	for i in TINT_KEYS.size() - 1:
+		var a: Array = TINT_KEYS[i]
+		var b: Array = TINT_KEYS[i + 1]
+		if h >= a[0] and h <= b[0]:
+			col = (a[1] as Color).lerp(b[1], (h - a[0]) / (b[0] - a[0]))
+			break
+		if h > b[0]:
+			col = b[1]
+	tint.color = col
+
+
 func _process(delta: float) -> void:
+	_update_tint()
 	var gd := Game.game_delta(delta)
 	if gd <= 0.0:
 		return

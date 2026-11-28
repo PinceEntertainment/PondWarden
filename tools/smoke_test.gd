@@ -19,6 +19,11 @@ func _process(_delta: float) -> bool:
 		game.day_ended.connect(func(r):
 			days_seen += 1
 			print("Jour %d : argent %d, recettes %s, dépenses %s, clients %d, perdus %d, licences %s, prises %d (gardées %d), amendes %s, santé %d, note %.2f, débloqué %s" % [r.day, r.money_end, str(r.income), str(r.expenses), r.clients, r.lost, str(r.licenses), r.catches, r.kept, str(r.fines_list), r.health_end, game.reputation(), str(game.unlocked_keys.keys())])
+			var nb := 0
+			for sp in r.born: nb += r.born[sp]
+			var ne := 0
+			for sp in r.eaten: ne += r.eaten[sp]
+			print("  poissons %d, nés %d, mangés %d, légendes %s, charge %d%%" % [game.pond.total_count(), nb, ne, str(r.legends), int(r.load * 100)])
 			if r.has("month_summary"):
 				print("  MOIS : ", r.month_summary.title, " résultat ", r.month_summary.income_total - r.month_summary.expenses_total)
 			game.start_next_day())
@@ -37,6 +42,9 @@ func _process(_delta: float) -> bool:
 		main.tool = "aerator"; main.apply_tool(Vector2i(86, 40))
 		main.tool = "demolish"; main.apply_tool(Vector2i(87, 41))
 		main.tool = "fill"; main.apply_tool(dig)
+		game.buy_fish("brochet", 3, true)
+		game.buy_fish("gardon", 50, false)
+		print("Visiteurs attendus jour 1 : ", game.expected_daily_visitors())
 		game.set_staff("garde", true)
 		game.set_staff("agent", true)
 		main.tool = "bench"; main.apply_tool(Vector2i(60, 75))

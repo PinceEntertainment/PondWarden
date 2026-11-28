@@ -45,7 +45,7 @@ func _process(delta: float) -> void:
 	var total: float = Game.total_fish()
 	if not water_cells.is_empty() and total >= 1.0:
 		# Environ un signe de vie toutes les 3 secondes pour 10 poissons.
-		spawn_acc += gd * clampf(total * 0.035, 0.1, 5.0)
+		spawn_acc += gd * clampf(total * 0.012, 0.1, 5.0)
 		while spawn_acc >= 1.0 and effects.size() < MAX_EFFECTS:
 			spawn_acc -= 1.0
 			_spawn()
@@ -60,13 +60,11 @@ func _spawn() -> void:
 	var sp := _random_species()
 	var pos := _random_point()
 	var kind := "ripple"
-	match sp:
-		"carpe":
-			kind = "bubbles" if randf() < 0.6 else "ripple"    # les carpes fouillent le fond
-		"tanche":
-			kind = "bubbles" if randf() < 0.4 else "ripple"
-		"perche":
-			kind = "splash" if randf() < 0.25 else "ripple"    # une perche chasse en surface
+	match Game.SPECIES[sp].group:
+		"fond":
+			kind = "bubbles" if randf() < 0.5 else "ripple"    # les poissons de fond fouillent la vase
+		"carnassier":
+			kind = "splash" if randf() < 0.25 else "ripple"    # un carnassier chasse en surface
 		_:
 			kind = "splash" if randf() < 0.05 else "ripple"
 	var life := 2.5

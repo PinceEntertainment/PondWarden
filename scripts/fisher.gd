@@ -11,22 +11,33 @@ enum S { TO_DESK, TO_SPOT, FISHING, LEAVING }
 const WALK_SPEED := 28.0    # pixels par seconde à vitesse x1
 const Look := preload("res://scripts/look.gd")
 
+const Pond := preload("res://scripts/pond.gd")
+
 ## Ce que chaque technique attend d'une journée de pêche.
 ##  weights : importance des prises, de la propreté, du confort et du prix
 ##  expect  : plaisir de prises attendu pour être pleinement content
-##  likes   : plaisir procuré par chaque espèce (remplace la valeur de base)
+##  target  : attirance de chaque espèce pour cette technique (appâts, leurres) ;
+##            sert aussi de plaisir : un carpiste se moque des gardons
 const PROFILES := {
 	"coup": {"label": "au coup", "weights": [0.45, 0.2, 0.15, 0.2], "expect": 5.0,
-		"likes": {"gardon": 1.2, "perche": 1.5, "tanche": 2.0, "carpe": 3.0, "anguille": 2.0},
-		"budget": [10, 22], "kill_pref": 0.6},
+		"target": {"gardon": 1.2, "rotengle": 1.1, "ablette": 1.3, "breme": 0.9, "carassin": 1.0,
+			"tanche": 0.8, "carpe": 0.4, "esturgeon": 0.1, "truite": 0.8, "perche": 0.6, "brochet": 0.05,
+			"sandre": 0.05, "blackbass": 0.1, "silure": 0.02, "anguille": 0.4},
+		"budget": [10, 22], "kill_pref": 0.45},
 	"feeder": {"label": "au feeder", "weights": [0.4, 0.2, 0.25, 0.15], "expect": 6.0,
-		"likes": {"gardon": 1.0, "perche": 1.0, "tanche": 2.5, "carpe": 4.0, "anguille": 2.0},
-		"budget": [12, 25], "kill_pref": 0.5},
-	"carpe": {"label": "à la carpe", "weights": [0.5, 0.2, 0.2, 0.1], "expect": 5.0,
-		"likes": {"gardon": 0.2, "perche": 0.2, "tanche": 1.5, "carpe": 5.0, "anguille": 1.0},
+		"target": {"gardon": 0.8, "rotengle": 0.7, "ablette": 0.4, "breme": 1.4, "carassin": 1.0,
+			"tanche": 1.2, "carpe": 0.9, "esturgeon": 0.5, "truite": 0.4, "perche": 0.3, "brochet": 0.02,
+			"sandre": 0.05, "blackbass": 0.05, "silure": 0.1, "anguille": 0.5},
+		"budget": [12, 25], "kill_pref": 0.35},
+	"carpe": {"label": "à la carpe", "weights": [0.5, 0.2, 0.2, 0.1], "expect": 6.0,
+		"target": {"gardon": 0.05, "rotengle": 0.05, "ablette": 0.0, "breme": 0.2, "carassin": 0.2,
+			"tanche": 0.4, "carpe": 2.5, "esturgeon": 1.5, "truite": 0.0, "perche": 0.0, "brochet": 0.0,
+			"sandre": 0.0, "blackbass": 0.0, "silure": 0.4, "anguille": 0.2},
 		"budget": [15, 35], "kill_pref": 0.1},
-	"leurre": {"label": "au leurre", "weights": [0.5, 0.25, 0.05, 0.2], "expect": 5.0,
-		"likes": {"gardon": 0.3, "perche": 2.5, "tanche": 0.5, "carpe": 1.0, "anguille": 1.0},
+	"leurre": {"label": "au leurre", "weights": [0.5, 0.25, 0.05, 0.2], "expect": 6.0,
+		"target": {"gardon": 0.02, "rotengle": 0.02, "ablette": 0.02, "breme": 0.0, "carassin": 0.0,
+			"tanche": 0.0, "carpe": 0.0, "esturgeon": 0.0, "truite": 1.0, "perche": 1.8, "brochet": 2.2,
+			"sandre": 1.8, "blackbass": 2.2, "silure": 1.0, "anguille": 0.0},
 		"budget": [10, 22], "kill_pref": 0.15},
 }
 
@@ -41,7 +52,27 @@ const COMMENTS := {
 	"price_low": ["Trop cher pour ce que c'est.", "La licence coûte un bras !"],
 	"price_high": ["Prix très correct.", "Licence pas chère, top."],
 	"queue": ["Personne à l'accueil, j'ai attendu..."],
-	"carp": ["Une belle carpe ce matin !"],
+	"legend": ["J'ai sorti un monstre, inoubliable !", "Le poisson de ma vie, ici !"],
+	"big": ["Un très beau poisson aujourd'hui !"],
+}
+
+## Petites phrases pendant la pêche, affichées dans une bulle.
+const THOUGHTS := {
+	"catch_small": ["Trop petit, à l'eau !", "Tout mignon...", "Ça compte quand même."],
+	"catch_ok": ["Belle prise !", "Ça mord !", "Et hop !", "Bien joué, moi."],
+	"catch_big": ["Superbe %s !", "Wow, regardez ça !", "Énorme !"],
+	"catch_legend": ["UN MONSTRE !!", "Incroyable !!", "Le poisson de ma vie !"],
+	"record": ["Record de l'étang !"],
+	"nothing": ["Ça ne mord pas...", "Toujours rien.", "Ils dorment ou quoi ?", "Allez, mords..."],
+	"dirty": ["L'eau sent pas bon...", "C'est sale ici.", "Beurk, un sac plastique."],
+	"thirsty": ["J'ai soif...", "Une buvette, ce serait bien."],
+	"drink": ["Bonne petite boisson !", "Un café au bord de l'eau..."],
+	"crowded": ["Un peu serré ici.", "Il y a du monde aujourd'hui."],
+	"no_bench": ["J'ai mal au dos...", "Pas un banc ?"],
+	"expensive": ["Chère, la licence...", "J'espère que ça vaut le prix."],
+	"happy": ["Quel calme...", "Belle journée !", "J'adore cet endroit.", "Ah, la pêche..."],
+	"waited": ["Personne à l'accueil tout à l'heure..."],
+	"bored": ["Bon, j'y vais bientôt.", "Encore un peu..."],
 }
 
 var main: Node2D
@@ -52,7 +83,14 @@ var path_i := 0
 var stay_hours := 0.0
 var fished_hours := 0.0
 var catches := 0
-var carp_caught := 0
+var catch_log: Array = []   # prises : {sp, l, g, kept, legend, record, hour}
+var biggest_ratio := 0.0    # plus beau poisson de la session (poids / poids normal)
+var hours_since_bite := 0.0
+var thought_timer := 0.0    # heures de jeu avant la prochaine pensée
+var bubble: PanelContainer
+var bubble_label: Label
+var bubble_time := 0.0      # secondes réelles d'affichage restantes
+var selected := false       # sélectionné par le joueur (fiche ouverte)
 var joy := 0.0              # plaisir accumulé (selon les poissons pris et le profil)
 var price_paid := 0
 var bob := 0.0
@@ -97,6 +135,53 @@ func start() -> void:
 		_go_to(main.accueil_door)
 	if display_name != "":
 		main.float_text(position + Vector2(0, -8), display_name + " arrive", Color(1, 0.85, 0.6))
+	thought_timer = randf_range(0.8, 2.0)
+	_make_bubble()
+
+
+func _make_bubble() -> void:
+	bubble = PanelContainer.new()
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.98, 0.96, 0.9, 0.95)
+	sb.border_color = Color(0.3, 0.3, 0.3)
+	sb.set_border_width_all(1)
+	sb.set_corner_radius_all(2)
+	sb.content_margin_left = 2
+	sb.content_margin_right = 2
+	sb.content_margin_top = 0
+	sb.content_margin_bottom = 0
+	bubble.add_theme_stylebox_override("panel", sb)
+	bubble.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bubble.z_index = 30
+	bubble.z_as_relative = false
+	bubble_label = Label.new()
+	bubble_label.add_theme_font_size_override("font_size", 8)
+	bubble_label.add_theme_color_override("font_color", Color(0.15, 0.15, 0.2))
+	bubble.add_child(bubble_label)
+	bubble.visible = false
+	add_child(bubble)
+
+
+## Affiche une petite phrase au-dessus de la tête, couleur du cadre selon l'humeur.
+func say(text: String, mood := -1.0) -> void:
+	if bubble == null:
+		return
+	if mood < 0.0:
+		mood = current_mood()
+	bubble_label.text = text
+	var sb := bubble.get_theme_stylebox("panel") as StyleBoxFlat
+	sb.border_color = Color(0.35, 0.7, 0.35) if mood >= 0.6 else (Color(0.8, 0.65, 0.2) if mood >= 0.4 else Color(0.85, 0.3, 0.25))
+	bubble.reset_size()
+	var sz := bubble.get_combined_minimum_size()
+	bubble.size = sz
+	bubble.position = Vector2(-sz.x / 2.0, -10.0 - sz.y)
+	bubble.visible = true
+	bubble_time = 3.0
+
+
+func _thought(key: String, fill := "") -> String:
+	var t: String = THOUGHTS[key].pick_random()
+	return t % fill if t.contains("%s") else t
 
 
 func _go_to(c: Vector2i) -> void:
@@ -120,6 +205,14 @@ func _process(delta: float) -> void:
 	bob += gd
 	bite_flash = maxf(0.0, bite_flash - gd)
 	queue_redraw()
+
+
+func _physics_process(delta: float) -> void:
+	# La bulle s'efface en temps réel, même en accéléré
+	if bubble != null and bubble.visible:
+		bubble_time -= delta
+		if bubble_time <= 0.0:
+			bubble.visible = false
 
 
 ## Avance le long du chemin. Renvoie true une fois arrivé.
@@ -195,19 +288,33 @@ func _arrived() -> void:
 			queue_free()
 
 
-## Garde-t-il le poisson ? Les honnêtes respectent la licence et le règlement.
-func _decide_keep(sp: String) -> bool:
-	if Game.SPECIES[sp].protected:
+## Garde-t-il le poisson ? Les honnêtes respectent la licence, la taille
+## légale et les espèces protégées.
+func _decide_keep(sp: String, l: float) -> bool:
+	var info: Dictionary = Game.SPECIES[sp]
+	if info.get("protected", false):
 		if not honest and randf() < 0.5:
 			infractions.append("protegee")
 			return true
 		return false
+	var undersize: bool = info.legal > 0.0 and l < info.legal
+	# Les grands poissons « sportifs » sont presque toujours relâchés
+	var keep_wish := 0.25 if sp in ["carpe", "esturgeon", "silure"] else 0.65
 	match license:
 		"none":
-			return randf() < 0.7
+			if randf() < 0.7:
+				if undersize:
+					infractions.append("maille")
+				return true
+			return false
 		"kill":
+			if undersize:
+				if not honest and randf() < 0.5:
+					infractions.append("maille")
+					return true
+				return false
 			if kept_count < Game.kill_quota:
-				return randf() < 0.8
+				return randf() < keep_wish
 			if not honest and randf() < 0.6:
 				infractions.append("sur_prise")
 				return true
@@ -222,29 +329,94 @@ func _decide_keep(sp: String) -> bool:
 func _fish(gd: float) -> void:
 	var hours: float = gd / Game.SECONDS_PER_HOUR
 	fished_hours += hours
+	hours_since_bite += hours
 	# Une boisson à la buvette, si elle existe et que le prix est raisonnable
 	if Game.has_buvette and not bought_drink and fished_hours > stay_hours * 0.4:
 		bought_drink = true
 		if randf() < clampf(0.75 - (Game.prices.buvette - 3) * 0.12, 0.0, 0.95):
 			Game.earn(Game.prices.buvette, "buvette")
+			if randf() < 0.5:
+				say(_thought("drink"))
 	# Le carpiste pose deux cannes : un peu plus de chances de touche
-	var sp: String = Game.try_catch(hours * (1.4 if look.technique == "carpe" else 1.0))
-	if sp != "":
-		catches += 1
-		joy += PROFILES[look.technique].likes[sp]
-		if sp == "carpe":
-			carp_caught += 1
-		var kept := _decide_keep(sp)
-		if kept:
-			kept_count += 1
-		Game.register_catch(sp, kept)
-		if poacher and kept:
-			Game.report.poached += 1
-		bite_flash = 1.5
-		var txt: String = Game.SPECIES[sp].name + (" (gardé)" if kept else "")
-		main.float_text(position + Vector2(0, -6), txt, Color(0.75, 0.95, 1))
+	var prof: Dictionary = PROFILES[look.technique]
+	var c: Dictionary = Game.try_catch(hours * (1.4 if look.technique == "carpe" else 1.0), prof.target)
+	if not c.is_empty():
+		_on_catch(c)
+	thought_timer -= hours
+	if thought_timer <= 0.0:
+		thought_timer = randf_range(1.2, 3.0)
+		if not (bubble != null and bubble.visible):
+			say(_pick_thought())
 	if fished_hours >= stay_hours or Game.hour >= Game.DAY_END_HOUR - 1.0:
 		leave()
+
+
+func _on_catch(c: Dictionary) -> void:
+	var sp: String = c.sp
+	var l: float = c.l
+	var info: Dictionary = Game.SPECIES[sp]
+	var g := Pond.weight_g(sp, l)
+	var ratio := g / Pond.weight_g(sp, info.adult_len)
+	var legend := Pond.is_legend(sp, l)
+	catches += 1
+	hours_since_bite = 0.0
+	var like: float = clampf(PROFILES[look.technique].target.get(sp, 0.2), 0.3, 1.5)
+	var size_factor := clampf(sqrt(ratio), 0.4, 2.5)
+	joy += info.value * size_factor * like + (6.0 if legend else 0.0)
+	biggest_ratio = maxf(biggest_ratio, ratio)
+	var kept := _decide_keep(sp, l)
+	if kept:
+		kept_count += 1
+	var who: String = display_name if display_name != "" else "un pêcheur " + PROFILES[look.technique].label
+	var res: Dictionary = Game.register_catch(c, kept, who)
+	if poacher and kept:
+		Game.report.poached += 1
+	catch_log.append({"sp": sp, "l": l, "g": g, "kept": kept, "legend": legend, "record": res.record,
+		"hour": Game.hour})
+	bite_flash = 1.5
+	var name_l: String = info.name.to_lower()
+	var txt := "%s %d cm, %s%s" % [info.name, int(round(l)), Pond.weight_text(g), " (gardé)" if kept else ""]
+	if legend:
+		main.float_text(position + Vector2(0, -6), "LÉGENDAIRE ! " + txt, Color(1, 0.8, 0.2))
+		Game.notify.emit("Prise légendaire : %s de %d cm (%s) par %s !" % [name_l, int(round(l)),
+			Pond.weight_text(g), who], Color(1, 0.85, 0.3))
+		say(_thought("catch_legend", name_l), 1.0)
+		return
+	main.float_text(position + Vector2(0, -6), txt, Color(0.75, 0.95, 1))
+	if res.record:
+		say(_thought("record"), 1.0)
+	elif ratio >= 1.8:
+		say(_thought("catch_big", name_l), 0.9)
+	elif randf() < 0.45:
+		say(_thought("catch_small" if ratio < 0.5 else "catch_ok", name_l))
+
+
+## Ce qui lui passe par la tête, selon le déroulement de sa session.
+func _pick_thought() -> String:
+	var options: Array = []
+	if hours_since_bite > 1.5:
+		options += ["nothing", "nothing"]
+	if Game.health < 45.0:
+		options += ["dirty", "dirty"]
+	if not Game.has_buvette and fished_hours > 2.0:
+		options.append("thirsty")
+	if waited:
+		options.append("waited")
+	if spot.x >= 0 and not main.bench_near(spot, 14) and fished_hours > 1.5:
+		options.append("no_bench")
+	var near := 0
+	for f in get_parent().get_children():
+		if f != self and f.position.distance_to(position) < 20.0:
+			near += 1
+	if near >= 2:
+		options.append("crowded")
+	if budget > 0 and price_paid > budget * 0.75:
+		options.append("expensive")
+	if fished_hours > stay_hours * 0.85:
+		options.append("bored")
+	if current_mood() >= 0.6 or options.is_empty():
+		options += ["happy", "happy"]
+	return _thought(options.pick_random())
 
 
 ## Contrôle du garde-pêche. Renvoie le montant des amendes.
@@ -287,9 +459,9 @@ func leave() -> void:
 
 
 ## Calcule la satisfaction (0 à 1) et ses quatre composantes.
-func satisfaction() -> Dictionary:
+func satisfaction(progress := 1.0) -> Dictionary:
 	var prof: Dictionary = PROFILES[look.technique]
-	var c_catch := clampf(joy / prof.expect, 0.0, 1.0)
+	var c_catch := clampf(joy / (prof.expect * progress), 0.0, 1.0)
 	var c_clean := clampf((Game.health - 20.0) / 70.0, 0.0, 1.0)
 	var c_comfort := 0.3
 	if main.bench_near(spot if spot.x >= 0 else Vector2i((position / main.TILE).floor()), 14):
@@ -310,11 +482,22 @@ func satisfaction() -> Dictionary:
 	return {"total": s, "catch": c_catch, "clean": c_clean, "comfort": c_comfort, "price": c_price}
 
 
+## Humeur du moment (0 à 1) : les prises sont jugées par rapport au temps déjà passé.
+func current_mood() -> float:
+	if state != S.FISHING:
+		return satisfaction(1.0).total if state == S.LEAVING else 0.6
+	var progress := clampf(fished_hours / maxf(stay_hours, 0.5), 0.35, 1.0)
+	return satisfaction(progress).total
+
+
 func _pick_comment(sat: Dictionary) -> String:
 	if waited and randf() < 0.5:
 		return COMMENTS.queue.pick_random()
-	if carp_caught > 0 and look.technique == "carpe" and sat.total > 0.6:
-		return COMMENTS.carp.pick_random()
+	for c in catch_log:
+		if c.legend:
+			return COMMENTS.legend.pick_random()
+	if biggest_ratio >= 2.0 and sat.total > 0.55:
+		return COMMENTS.big.pick_random()
 	var keys := ["catch", "clean", "comfort", "price"]
 	var w: Array = PROFILES[look.technique].weights
 	if sat.total < 0.6:
@@ -357,13 +540,29 @@ func _give_review() -> void:
 ## Description courte pour l'outil Observer.
 func describe() -> String:
 	var who: String = ("%s (%s)" % [display_name, Look.regulars()[regular_id].role]) if regular_id != "" else "Un pêcheur"
-	var lic := {"nokill": "licence no kill", "kill": "licence kill", "none": "sans licence !", "": "pas encore de licence"}
-	return "%s pêche %s, %s : %d prise(s)" % [who, PROFILES[look.technique].label, lic[license], catches]
+	return "%s pêche %s, %s : %d prise(s). Clique pour voir sa fiche." % [who, PROFILES[look.technique].label,
+		license_text(), catches]
+
+
+func license_text() -> String:
+	return {"nokill": "licence no kill", "kill": "licence kill", "none": "sans licence !",
+		"": "pas encore de licence"}[license]
+
+
+func who_text() -> String:
+	if regular_id != "":
+		return "%s (%s)" % [display_name, Look.regulars()[regular_id].role]
+	return "Pêcheur " + PROFILES[look.technique].label
 
 
 func _draw() -> void:
 	if look.is_empty():
 		return
+	if selected:
+		# Petite flèche jaune au-dessus du pêcheur sélectionné
+		var y := -16.0 + sin(bob * 3.0) * 1.0
+		draw_colored_polygon(PackedVector2Array([Vector2(-2, y), Vector2(2, y), Vector2(0, y + 2)]),
+			Color(1, 0.85, 0.2))
 	var kid: bool = look.kid
 	var off := Vector2(-3, -5 if kid else -7)
 	if state != S.FISHING:

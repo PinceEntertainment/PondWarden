@@ -17,9 +17,10 @@ signal unlocked(key: String)
 const DAY_START_HOUR := 6.0
 const DAY_END_HOUR := 22.0
 const LAST_ARRIVAL_HOUR := 18.0
-const SECONDS_PER_HOUR := 6.0       # secondes réelles par heure de jeu, à vitesse x1
+const SECONDS_PER_HOUR := 8.0       # secondes réelles par heure de jeu, à vitesse x1 (journée ≈ 2 min)
 const DAYS_PER_MONTH := 4           # une boucle = une journée, 4 journées = un mois
 const MONTHS_PER_YEAR := 12         # 48 journées = une saison de pêche
+const START_MONTH := 2              # la partie commence en mars, à l'ouverture
 const MONTH_NAMES := ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août",
 	"Septembre", "Octobre", "Novembre", "Décembre"]
 
@@ -35,9 +36,9 @@ const COSTS := {
 }
 
 ## Amendes (encaissées seulement si le garde-pêche constate l'infraction).
-const FINES := {"sans_licence": 150, "sur_prise": 50, "protegee": 150}
+const FINES := {"sans_licence": 150, "sur_prise": 50, "protegee": 150, "maille": 80}
 const FINE_NAMES := {"sans_licence": "pêche sans licence", "sur_prise": "prise excessive",
-	"protegee": "espèce protégée gardée"}
+	"protegee": "espèce protégée gardée", "maille": "poisson sous la taille légale"}
 
 ## Employés : salaire par journée.
 const STAFF := {
@@ -54,43 +55,39 @@ const LOAN_AMOUNT := 1000
 const LOAN_DAILY := 110             # remboursé en 10 journées (1 100 € au total)
 const LOAN_DAYS := 10
 
-## Une « unité d'eau » regroupe plusieurs cases d'eau. Les capacités des
-## espèces sont données par unité d'eau (l'étang de départ en compte ~57).
+## Une « unité d'eau » regroupe plusieurs cases d'eau (l'étang de départ en compte ~57).
 const CELLS_PER_UNIT := 56.0
 
-## Les espèces du prototype.
-##  price    : prix d'achat d'un alevin (0 = ne s'achète pas)
-##  batch    : nombre d'alevins achetés par clic
-##  repro    : croissance par journée quand il reste de la place
-##  capacity : nombre de poissons qu'une unité d'eau peut nourrir
-##  value    : plaisir procuré au pêcheur quand il en prend un
-##  catch    : facilité à être pris (par poisson)
-##  protected: doit être relâché (amende si gardé)
-const SPECIES := {
-	"gardon": {"name": "Gardon", "price": 1, "batch": 20, "repro": 0.10, "capacity": 6.0,
-		"value": 1.0, "catch": 1.0, "protected": false},
-	"tanche": {"name": "Tanche", "price": 4, "batch": 5, "repro": 0.05, "capacity": 1.5,
-		"value": 2.0, "catch": 0.9, "protected": false},
-	"perche": {"name": "Perche", "price": 3, "batch": 5, "repro": 0.06, "capacity": 1.2,
-		"value": 2.0, "catch": 1.3, "protected": false},
-	"carpe": {"name": "Carpe", "price": 15, "batch": 1, "repro": 0.03, "capacity": 0.6,
-		"value": 5.0, "catch": 0.7, "protected": false},
-	"anguille": {"name": "Anguille", "price": 0, "batch": 0, "repro": 0.04, "capacity": 0.15,
-		"value": 3.0, "catch": 0.6, "protected": true},
-}
-const SPECIES_ORDER := ["gardon", "tanche", "perche", "carpe", "anguille"]
+## Les espèces et leur biologie sont décrites dans pond.gd.
+const Pond := preload("res://scripts/pond.gd")
+const SPECIES: Dictionary = Pond.SPECIES
+const SPECIES_ORDER: Array = Pond.ORDER
 
 ## Déblocages selon la note de l'étang (atteinte au moins une fois, avec
 ## assez d'avis pour être fiable).
 const MIN_REVIEWS_FOR_UNLOCK := 8
 const UNLOCKS := [
 	{"key": "boutique", "stars": 3.0, "text": "Boutique d'appâts (construction)"},
-	{"key": "tanche", "stars": 3.0, "text": "Alevins de tanche"},
+	{"key": "brochet", "stars": 3.0, "text": "Brochets chez le pisciculteur"},
+	{"key": "truite", "stars": 3.0, "text": "Truites arc-en-ciel chez le pisciculteur"},
 	{"key": "buvette", "stars": 3.5, "text": "Buvette (construction)"},
 	{"key": "aerator", "stars": 3.5, "text": "Aérateur (construction)"},
+	{"key": "sandre", "stars": 3.5, "text": "Sandres et black-bass chez le pisciculteur"},
 	{"key": "competitrice", "stars": 4.0, "text": "Sophie la compétitrice devient une habituée"},
+	{"key": "esturgeon", "stars": 4.0, "text": "Esturgeons chez le pisciculteur"},
+	{"key": "silure", "stars": 4.5, "text": "Silures chez le pisciculteur"},
 	{"key": "renommee", "stars": 4.5, "text": "Étang réputé : +30 % de visiteurs"},
 ]
+## Espèces qui demandent un déblocage (sinon elles sont en vente dès le début).
+const SPECIES_UNLOCK := {"brochet": "brochet", "truite": "truite", "sandre": "sandre",
+	"blackbass": "sandre", "esturgeon": "esturgeon", "silure": "silure"}
+
+## Envie de venir pêcher selon le mois (0 = janvier).
+const SEASON_DEMAND := [0.4, 0.5, 0.85, 1.0, 1.1, 1.2, 1.3, 1.3, 1.05, 0.85, 0.55, 0.4]
+## Répartition des arrivées dans la journée (de 6 h à 17 h) : pic le matin, reprise l'après-midi.
+const HOURLY_PROFILE := [1.6, 1.8, 1.5, 1.1, 0.8, 0.6, 0.5, 0.8, 1.1, 1.0, 0.8, 0.5]
+## Pêcheurs par journée pour un étang à 3 étoiles, en été, avec des prix normaux.
+const BASE_DAILY_VISITORS := 14.0
 
 # ------------------------------------------------------------------ état
 var money: int = START_MONEY
@@ -99,7 +96,8 @@ var hour: float = DAY_START_HOUR
 var speed: int = 1                  # 0 = pause, sinon 1, 2 ou 4
 var day_running: bool = true
 var health: float = 75.0            # santé de l'étang, de 0 à 100
-var stock: Dictionary = {"gardon": 80.0, "tanche": 0.0, "perche": 8.0, "carpe": 4.0, "anguille": 3.0}
+var pond = Pond.new()
+var stock: Dictionary = {}          # nombre de poissons par espèce (mis à jour depuis pond)
 
 ## Prix fixés par le joueur
 var prices := {"nokill": 8, "kill": 15, "buvette": 3, "boutique": 5}
@@ -115,6 +113,7 @@ var plants: int = 0
 var aerators: int = 0
 var benches: int = 0
 var bins: int = 0
+var cover: int = 0                  # touffes de roseaux (abri pour les jeunes poissons)
 var has_buvette: bool = false
 var has_boutique: bool = false
 var fishers_present: int = 0
@@ -127,6 +126,14 @@ var history: Array = []             # bilans des journées passées
 
 
 func _ready() -> void:
+	# Le peuplement de départ : un étang de pêche ordinaire
+	for p in [["gardon", 260, 16.0], ["gardon", 120, 8.0], ["rotengle", 80, 15.0], ["ablette", 100, 10.0],
+			["breme", 35, 32.0], ["tanche", 20, 33.0], ["carpe", 16, 52.0], ["carpe", 3, 70.0],
+			["perche", 30, 20.0], ["brochet", 3, 62.0], ["anguille", 4, 60.0]]:
+		pond.add_fish(p[0], p[1], p[2], 0.25)
+	# On raconte qu'une carpe géante vit dans l'étang depuis des années...
+	pond.add_legend("carpe", 1.32)
+	_sync_stock()
 	_reset_report()
 
 
@@ -152,11 +159,11 @@ func set_speed(s: int) -> void:
 
 
 # ------------------------------------------------------------------ calendrier
-func month_index(d: int = day) -> int:            # 0 à 11
-	return int((d - 1) / DAYS_PER_MONTH) % MONTHS_PER_YEAR
+func month_index(d: int = day) -> int:            # 0 = janvier
+	return (int((d - 1) / DAYS_PER_MONTH) + START_MONTH) % MONTHS_PER_YEAR
 
 
-func year(d: int = day) -> int:
+func year(d: int = day) -> int:                   # une année de jeu va de mars à février
 	return int((d - 1) / (DAYS_PER_MONTH * MONTHS_PER_YEAR)) + 1
 
 
@@ -221,68 +228,104 @@ func water_units() -> float:
 	return water_tiles / CELLS_PER_UNIT
 
 
-func total_fish() -> float:
-	var t := 0.0
+func _sync_stock() -> void:
 	for sp in SPECIES_ORDER:
-		t += stock[sp]
-	return t
+		stock[sp] = float(pond.count(sp))
 
 
-func can_buy_species(sp: String) -> bool:
-	if SPECIES[sp].price <= 0:
-		return false
-	if sp == "tanche":
-		return is_unlocked("tanche")
-	return true
+func total_fish() -> float:
+	return float(pond.total_count())
 
 
-func buy_fish(sp: String) -> bool:
+func species_unlocked(sp: String) -> bool:
+	return not SPECIES_UNLOCK.has(sp) or is_unlocked(SPECIES_UNLOCK[sp])
+
+
+func can_buy_species(sp: String, adult := false) -> bool:
+	return Pond.can_buy(sp, adult) and species_unlocked(sp)
+
+
+func fish_price(sp: String, adult: bool, n: int) -> int:
 	var info: Dictionary = SPECIES[sp]
-	if not can_buy_species(sp):
+	var unit: float = info.adult_price if adult else info.fry_price
+	return int(ceil(unit * n - 0.001))
+
+
+## Achat chez le pisciculteur : `n` poissons, alevins ou adultes.
+func buy_fish(sp: String, n: int, adult: bool) -> bool:
+	if n <= 0 or not can_buy_species(sp, adult):
 		return false
-	var cost: int = info.price * info.batch
+	var cost := fish_price(sp, adult, n)
 	if not can_afford(cost):
-		notify.emit("Pas assez d'argent pour rempoissonner.", Color(1, 0.5, 0.4))
+		notify.emit("Pas assez d'argent pour cet achat.", Color(1, 0.5, 0.4))
 		return false
 	spend(cost, "alevins")
-	stock[sp] += info.batch
+	var info: Dictionary = SPECIES[sp]
+	pond.add_fish(sp, n, info.adult_len if adult else info.fry_len)
+	report.stocked[sp] = report.stocked.get(sp, 0) + n
+	_sync_stock()
+	notify.emit("%d %s %s lâché(s) dans l'étang (%d €)." % [n, info.name.to_lower(),
+		"adultes" if adult else "alevins", cost], Color(0.7, 0.9, 1))
 	stats_changed.emit()
 	return true
 
 
-## Un pêcheur tente sa chance pendant `hours` heures de jeu.
-## Renvoie l'espèce prise, ou "" si rien n'a mordu.
-func try_catch(hours: float) -> String:
+## Un pêcheur tente sa chance pendant `hours` heures de jeu. `target` donne,
+## par espèce, l'attirance de sa technique (appâts, leurres...).
+## Renvoie {} si rien n'a mordu, sinon {sp, l, i} : l'espèce, la longueur et l'index du poisson.
+func try_catch(hours: float, target: Dictionary) -> Dictionary:
 	if water_tiles <= 0:
-		return ""
-	var density := total_fish() / water_units()
-	# Probabilité de touche par heure : dépend du nombre de poissons par unité
-	# d'eau et de la santé de l'eau.
-	var per_hour := clampf(0.12 + density * 0.35, 0.0, 1.5) * (0.4 + health / 166.0)
-	if randf() > per_hour * hours:
-		return ""
+		return {}
 	var weights := {}
 	var sum := 0.0
 	for sp in SPECIES_ORDER:
-		var w: float = stock[sp] * SPECIES[sp].catch
+		var w: float = pond.catchable[sp] * SPECIES[sp].catch * target.get(sp, 0.2)
 		weights[sp] = w
 		sum += w
-	if sum < 1.0:
-		return ""
+	if sum <= 0.0:
+		return {}
+	# Probabilité de touche par heure : selon la densité de poissons qui
+	# intéressent cette technique, la santé de l'eau et la saison.
+	var density := sum / water_units()
+	var per_hour := clampf(0.1 + density * 0.3, 0.0, 1.4) * (0.4 + health / 166.0)
+	per_hour *= Pond.ACTIVITY[month_index()]
+	if randf() > per_hour * hours:
+		return {}
 	var r := randf() * sum
+	var pick: String = SPECIES_ORDER[0]
 	for sp in SPECIES_ORDER:
 		r -= weights[sp]
 		if r <= 0.0:
-			return sp
-	return SPECIES_ORDER[0]
+			pick = sp
+			break
+	var i: int = pond.pick_catchable(pick)
+	if i < 0:
+		return {}
+	return {"sp": pick, "l": pond.fish[pick][i].l, "i": i}
 
 
-func register_catch(sp: String, kept: bool) -> void:
+## Le poisson pris est gardé (retiré de l'étang) ou relâché.
+func register_catch(c: Dictionary, kept: bool, who: String) -> Dictionary:
 	report.catches += 1
+	var res := {"record": false, "legend": Pond.is_legend(c.sp, c.l)}
+	res.record = pond.note_record(c.sp, c.l, who, day)
+	if res.legend:
+		report.legends.append({"sp": c.sp, "l": c.l, "by": who})
 	if kept:
 		report.kept += 1
-		stock[sp] = maxf(0.0, stock[sp] - 1.0)
+		# L'index a pu changer si un autre poisson a été retiré entre-temps
+		var arr: Array = pond.fish[c.sp]
+		var i: int = c.i
+		if i >= arr.size() or absf(arr[i].l - c.l) > 0.001:
+			i = -1
+			for j in arr.size():
+				if absf(arr[j].l - c.l) < 0.001:
+					i = j
+					break
+		pond.remove_at(c.sp, i)
+		_sync_stock()
 	stats_changed.emit()
+	return res
 
 
 # ------------------------------------------------------------------ avis et note
@@ -334,14 +377,25 @@ func _check_unlocks() -> void:
 			unlocked.emit(u.key)
 
 
-## Nombre moyen de pêcheurs qui veulent venir par heure de jeu.
-## Dépend de la note, et d'un prix de licence raisonnable.
-func arrival_rate() -> float:
+## Nombre de pêcheurs attendus sur la journée : selon la note, le prix de la
+## licence la moins chère et la saison.
+func expected_daily_visitors(d: int = day) -> float:
 	var cheapest := mini(prices.nokill, prices.kill)
 	var price_factor := clampf(1.7 - cheapest / 14.0, 0.05, 1.6)
 	var rep_factor := pow(reputation() / 3.0, 1.5)
 	var bonus := 1.3 if is_unlocked("renommee") else 1.0
-	return 1.4 * price_factor * rep_factor * bonus
+	return BASE_DAILY_VISITORS * price_factor * rep_factor * bonus * SEASON_DEMAND[month_index(d)]
+
+
+## Pêcheurs qui arrivent par heure de jeu, à l'heure actuelle.
+func arrival_rate() -> float:
+	var h := int(hour - DAY_START_HOUR)
+	if h < 0 or h >= HOURLY_PROFILE.size():
+		return 0.0
+	var sum := 0.0
+	for x in HOURLY_PROFILE:
+		sum += x
+	return expected_daily_visitors() * HOURLY_PROFILE[h] / sum
 
 
 ## Un pêcheur laisse quelques déchets en repartant. Les poubelles en limitent la quantité.
@@ -365,7 +419,7 @@ func _reset_report() -> void:
 		"clients": 0, "lost": 0, "lost_price": 0, "lost_queue": 0,
 		"licenses": {"nokill": 0, "kill": 0, "none": 0},
 		"catches": 0, "kept": 0, "poached": 0, "reviews": [], "regulars": [],
-		"fines_list": [],
+		"fines_list": [], "legends": [], "stocked": {},
 		"stock_start": stock.duplicate(), "health_start": health,
 		"money_start": money,
 	}
@@ -444,33 +498,18 @@ func start_next_day() -> void:
 	stats_changed.emit()
 
 
-## Évolution de l'étang pendant la nuit : reproduction, prédation, santé.
+## Évolution de l'étang pendant la nuit : croissance, prédation, reproduction, santé.
 func _simulate_ecology() -> void:
-	var events: Array = []
-	var w := maxf(water_units(), 1.0)
-	var health_factor := 0.4 + health / 100.0 * 0.8
-
-	# Charge totale : somme des poissons rapportée à ce que l'étang peut nourrir
-	var load := 0.0
-	for sp in SPECIES_ORDER:
-		load += stock[sp] / (SPECIES[sp].capacity * w) / SPECIES_ORDER.size() * 4.0
-
-	# Reproduction (croissance logistique, ralentie si l'étang est plein)
-	for sp in SPECIES_ORDER:
-		var n: float = stock[sp]
-		if n < 2.0:
-			continue
-		var growth: float = n * SPECIES[sp].repro * health_factor * (1.0 - load)
-		stock[sp] = maxf(0.0, n + growth)
-
-	# Les perches mangent des gardons
-	var perch: float = stock.perche
-	if perch > 0.0:
-		var eaten := minf(stock.gardon * 0.4, perch * 0.5)
-		stock.gardon -= eaten
-		if stock.gardon < perch * 1.5:
-			stock.perche *= 0.9
-			events.append("Les perches manquent de gardons à manger.")
+	var next_day := day + 1
+	var first := day_in_month(next_day) == 1
+	var night: Dictionary = pond.simulate_night(month_index(next_day), first, water_units(), health,
+		plants, aerators, cover)
+	_sync_stock()
+	var events: Array = night.events.duplicate()
+	report.born = night.born
+	report.eaten = night.eaten
+	report.died = night.died
+	report.load = night.load
 
 	# Santé de l'eau
 	var change := 1.0
@@ -479,16 +518,20 @@ func _simulate_ecology() -> void:
 	change += minf(plants, 24) * 0.2
 	if aerators > 0:
 		change += 4.0
-	if load > 1.2:
-		change -= (load - 1.2) * 10.0
-		events.append("Trop de poissons : l'eau se dégrade.")
+	if night.load > 1.2:
+		change -= (night.load - 1.2) * 10.0
+		events.append("Trop de poissons pour la nourriture disponible : l'eau se dégrade.")
+	# Les carpes fouillent la vase et troublent l'eau
+	var carp_kg := 0.0
+	for f in pond.fish.carpe:
+		carp_kg += Pond.weight_g("carpe", f.l) / 1000.0
+	change -= clampf(carp_kg / maxf(water_units(), 1.0) - 2.0, 0.0, 3.0)
 	health = clampf(health + change, 0.0, 100.0)
-
 	if health < 30.0:
-		for sp in SPECIES_ORDER:
-			var loss := 0.03 if sp == "tanche" else 0.10
-			stock[sp] *= (1.0 - loss)
 		events.append("Eau en mauvais état : des poissons sont morts.")
+	var month := month_index(next_day)
+	if month == 5 and first and pond.count("truite") > 0:
+		events.append("L'été arrive : les truites souffrent de l'eau chaude.")
 
 	if money < 0 and loan_days_left == 0:
 		events.append("Trésorerie négative : la banque propose un emprunt (menu Gestion > Finances).")

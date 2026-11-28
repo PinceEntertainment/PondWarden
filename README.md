@@ -29,38 +29,59 @@ Toi, tu fixes le prix, tu construis des pontons, tu rempoissonnes et tu surveill
   - *Plantes* et *Aérateur* : améliorent la santé de l'eau chaque nuit.
   - *Banc*, *Poubelle* : confort et moins de déchets. *Boutique d'appâts*, *Buvette* : commerces qui rapportent.
   - *Démolir* : rembourse la moitié du prix.
-- **Les trois icônes à droite de la barre** ouvrent la fenêtre de gestion :
+- **Le bouton Gestion et les icônes à droite de la barre** (ou la touche **G**) ouvrent la fenêtre de gestion :
   - *Prix* : licences no kill et kill, quota de la licence kill, prix de la buvette et de la boutique.
-  - *Alevins* : rempoissonnement (gardon, tanche, perche, carpe ; l'anguille est protégée).
+    À côté de chaque prix, l'avis des clients (bon marché, correct, cher...).
+  - *Alevins* : achat chez le pisciculteur, **alevins** (pas chers, il faut attendre qu'ils grandissent) ou
+    **adultes** (prêts à être pêchés), avec le **nombre** de son choix. 14 espèces en vente, certaines débloquées par la note.
+  - *Étang* : chaque espèce avec son nombre, les poissons pêchables, la taille moyenne, le plus gros, le mois du frai,
+    la nourriture disponible et les records de l'étang.
   - *Employés* : garde-pêche, agent d'entretien, accueil (salaires payés chaque soir).
   - *Finances* : recettes et dépenses du jour par poste, historique des journées et des mois, emprunt bancaire.
   - *Avis* : la note de l'étang et les derniers avis des pêcheurs, avec leur commentaire.
   - *Objectifs* : ce que la note débloque.
 - **Les poissons ne se voient pas** : leur présence se devine aux ronds dans l'eau, aux bulles et aux éclaboussures.
+- **Chaque poisson a sa taille** : il grandit selon la saison et la nourriture, jusqu'à la taille adulte de son espèce.
+  Environ 6 poissons sur 1000 ont les gènes d'un géant : ils deviennent **légendaires** (1,3 à 1,5 fois la taille
+  normale, jamais plus). On raconte qu'une carpe géante vit déjà dans l'étang...
+- **L'écosystème** : chaque nuit les poissons grandissent, les carnassiers (perche, brochet, sandre, black-bass,
+  silure, anguille) mangent les poissons plus petits qu'eux, et au printemps chaque espèce fraie à son mois.
+  Les jeunes survivent mieux avec des plantes et des roseaux, et s'il reste de la nourriture. Trop de poissons :
+  ils grandissent mal et l'eau se dégrade. Carpes, brochets, esturgeons et truites se reproduisent peu ou pas :
+  il faut en remettre. Les truites meurent l'été.
+- **Clique sur un pêcheur** pour voir sa fiche : licence, humeur, ce qu'il pense et toutes ses prises (taille et poids).
+  Pendant la pêche, les pêcheurs disent ce qu'ils pensent dans une petite bulle.
 - **Les pêcheurs** ont chacun une tenue tirée au hasard et une technique (coup, feeder, carpe, leurre) qui change
   leurs attentes. Certains trichent : sans licence, poisson gardé en no kill, quota dépassé, anguille gardée.
-  Seul le **garde-pêche** les attrape et encaisse les amendes (50 ou 150 €).
+  Seul le **garde-pêche** les attrape et encaisse les amendes (50 à 150 €). Brochet, sandre et black-bass ont une
+  taille légale : en dessous, il faut relâcher.
 - **Les habitués** ont toujours la même tenue : Papi Marcel (le matin), Kévin le carpiste (le soir, gros parapluie),
   Léo l'apprenti, Sophie la compétitrice (débloquée à 4 étoiles) et le braconnier (bonnet noir, ne paie jamais).
 - **La note** (étoile en haut) est la moyenne des avis des 30 derniers pêcheurs. Chaque avis dépend des prises,
   de la propreté, du confort et du prix, avec des priorités différentes selon la technique. Elle attire plus ou
   moins de monde et débloque des constructions.
-- **Le temps** : une journée dure de 6 h à 22 h (1 min 30 à vitesse x1) et se termine par un **bilan**.
-  4 journées font un mois (bilan mensuel), 48 journées une saison de pêche (bilan annuel).
+- **Le temps** : une journée dure de 6 h à 22 h (environ 2 min à vitesse x1) et se termine par un **bilan**.
+  4 journées font un mois (bilan mensuel), 48 journées une saison de pêche (bilan annuel). La partie commence en mars.
+  La lumière suit l'heure : aube fraîche, journée douce, soirée dorée puis crépuscule.
+- **Les visiteurs** : environ 14 par jour pour un étang à 3 étoiles en été, plus ou moins selon la note, le prix
+  de la licence la moins chère et la saison (peu en hiver). Ils arrivent surtout le matin et en début d'après-midi.
 
-Raccourcis : **Espace** = pause, **1 / 2 / 3** = vitesse x1 / x2 / x4, **clic droit** ou **Échap** = revenir à l'outil Observer.
+Raccourcis : **Espace** = pause, **1 / 2 / 3** = vitesse x1 / x2 / x4, **G** = gestion, **Échap** = fermer la fenêtre
+ouverte, **clic droit** = revenir à l'outil Observer.
 
 ## Modifier l'équilibrage
 
-Toutes les valeurs (argent de départ, prix, coûts, salaires, amendes, déblocages, reproduction des poissons,
-durée d'une journée…) sont regroupées en haut du fichier `scripts/game.gd`. Les attentes de chaque type de
+Toutes les valeurs (argent de départ, prix, coûts, salaires, amendes, déblocages, visiteurs,
+durée d'une journée…) sont regroupées en haut du fichier `scripts/game.gd`. La biologie des espèces (taille,
+croissance, frai, prix chez le pisciculteur, nourriture, chance de géant) est en haut de `scripts/pond.gd`. Les attentes de chaque type de
 pêcheur et leurs commentaires sont en haut de `scripts/fisher.gd`, les horaires des habitués en haut de `scripts/main.gd`. Change un nombre, relance avec F5, et teste.
 
 ## Organisation des fichiers
 
 | Fichier | Rôle |
 |---|---|
-| `scripts/game.gd` | État de la partie : argent, temps, stock de poissons, santé, note, bilan, simulation de la nuit |
+| `scripts/game.gd` | État de la partie : argent, temps, santé, note, visiteurs, bilans, achats de poissons |
+| `scripts/pond.gd` | Les poissons, un par un : espèces, tailles, croissance, prédation, reproduction, records |
 | `scripts/main.gd` | La carte en grille, les outils de construction, l'arrivée des pêcheurs |
 | `scripts/fisher.gd` | Un pêcheur : licence, pêche, triche éventuelle, satisfaction et avis |
 | `scripts/look.gd` | Tenues des pêcheurs, pièce par pièce, et tenues fixes des habitués |
@@ -71,3 +92,4 @@ pêcheur et leurs commentaires sont en haut de `scripts/fisher.gd`, les horaires
 | `assets/sprites/` | Graphismes pixel art provisoires |
 | `tools/generate_sprites.py` | Script qui a généré ces graphismes (remplace-les librement par les tiens, mêmes noms et tailles) |
 | `tools/smoke_test.gd` | Test automatique : simule 15 journées en accéléré (`godot --headless -s tools/smoke_test.gd`) |
+| `tools/eco_test.gd` | Test de l'écosystème sur 5 ans de jeu (`godot --headless -s tools/eco_test.gd`, ajouter `-- achats` pour tester avec des carnassiers achetés) |

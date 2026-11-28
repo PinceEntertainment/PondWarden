@@ -28,7 +28,20 @@ var finance_text: RichTextLabel
 var loan_button: Button
 var reviews_text: RichTextLabel
 var goals_text: RichTextLabel
+var pond_text: RichTextLabel
+var price_feedback := {}
+var buy_adult := false           # onglet Alevins : acheter des alevins ou des adultes
+var buy_qty := {}                # quantité choisie par espèce
+var size_buttons := {}
+var fisher_panel: PanelContainer
+var fisher_text: RichTextLabel
+var fisher_target: Node2D = null
+var fisher_last := ""            # dernière fiche affichée (gardée quand le pêcheur part)
 var refresh_timer := 0.0
+
+const Pond := preload("res://scripts/pond.gd")
+## Onglets de la fenêtre de gestion
+enum TAB { PRIX, ALEVINS, ETANG, EMPLOYES, FINANCES, AVIS, OBJECTIFS }
 
 ## Outils de la barre du bas : identifiant, nom, description.
 const TOOLS := [
@@ -69,6 +82,7 @@ func _ready() -> void:
 	_build_top_bar(root)
 	_build_toolbar(root)
 	_build_manage_panel(root)
+	_build_fisher_panel(root)
 	_build_report_panel(root)
 	_build_help_panel(root)
 
@@ -98,7 +112,7 @@ func _panel_style(bg: Color, border: Color = Color(0, 0, 0, 0)) -> StyleBoxFlat:
 func _make_theme() -> Theme:
 	var th := Theme.new()
 	th.default_font_size = 10
-	th.set_stylebox("panel", "PanelContainer", _panel_style(Color(0.10, 0.15, 0.22, 0.95), Color(0.25, 0.35, 0.45)))
+	th.set_stylebox("panel", "PanelContainer", _panel_style(Color(0.10, 0.15, 0.22, 1.0), Color(0.25, 0.35, 0.45)))
 	var btn := _panel_style(Color(0.16, 0.23, 0.32), Color(0.28, 0.38, 0.5))
 	btn.set_content_margin_all(3)
 	var hover := _panel_style(Color(0.22, 0.31, 0.42), Color(0.45, 0.6, 0.75))
@@ -276,19 +290,37 @@ func _build_toolbar(root: Control) -> void:
 		b.custom_minimum_size = Vector2(24, 24)
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.pressed.connect(func(): main.set_tool(t[0]))
+		# Au survol, la barre d'aide décrit l'outil tout de suite (sans attendre l'infobulle)
+		b.mouse_entered.connect(func(): _hover_hint(_tool_label(t) + " : " + t[2]
+			+ (_lock_text(t[0]) if b.disabled else "")))
+		b.mouse_exited.connect(update_tool_hint)
 		hb.add_child(b)
 		tool_buttons[t[0]] = b
 	hb.add_child(VSeparator.new())
-	for m in [["manage", "Gestion : prix, alevins, employés", 0], ["finance", "Finances et bilans", 3],
-			["reviews", "Avis des pêcheurs", 4]]:
+	for m in [["manage", "Gestion", "Gestion de l'étang : prix, alevins, poissons, employés (touche G)", TAB.PRIX],
+			["fish", "", "Les poissons de l'étang : espèces, tailles, nourriture, records", TAB.ETANG],
+			["finance", "", "Finances et bilans", TAB.FINANCES],
+			["reviews", "", "Avis des pêcheurs", TAB.AVIS]]:
 		var mb := Button.new()
 		mb.icon = load("res://assets/sprites/icon_%s.png" % m[0])
+		mb.text = m[1]
+		mb.add_theme_font_size_override("font_size", 9)
 		mb.focus_mode = Control.FOCUS_NONE
 		mb.custom_minimum_size = Vector2(24, 24)
-		mb.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		mb.tooltip_text = m[1]
-		mb.pressed.connect(func(): open_manage(m[2]))
+		mb.tooltip_text = m[2]
+		mb.pressed.connect(func(): open_manage(m[3]))
+		mb.mouse_entered.connect(func(): _hover_hint(m[2]))
+		mb.mouse_exited.connect(update_tool_hint)
 		hb.add_child(mb)
+
+
+func _hover_hint(text: String) -> void:
+	hint_label.text = text
+
+
+func _lock_text(key: String) -> String:
+	var info: Dictionary = Game.unlock_info(key)
+	return "" if info.is_empty() else " (débloqué à %.1f étoiles)" % info.stars
 
 
 func _tool_label(t: Array) -> String:
@@ -357,7 +389,7 @@ func _describe_cell(c: Vector2i) -> String:
 		return "Chemin : les pêcheurs le préfèrent pour se déplacer"
 	if main.is_bank(c):
 		return "Berge : on peut y poser un ponton"
-	return "Choisis un outil dans la barre du bas"
+	return "Clique sur un pêcheur pour voir sa fiche, ou choisis un outil dans la barre du bas"
 
 
 # ------------------------------------------------------------------ fenêtre de gestion
@@ -366,10 +398,10 @@ func _build_manage_panel(root: Control) -> void:
 	manage_panel.set_anchors_preset(Control.PRESET_CENTER)
 	manage_panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	manage_panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	manage_panel.offset_top = -135
-	manage_panel.offset_bottom = 115
-	manage_panel.offset_left = -220
-	manage_panel.offset_right = 220
+	manage_panel.offset_top = -150
+	manage_panel.offset_bottom = 124
+	manage_panel.offset_left = -270
+	manage_panel.offset_right = 270
 	manage_panel.visible = false
 	root.add_child(manage_panel)
 	var vb := VBoxContainer.new()
@@ -380,6 +412,9 @@ func _build_manage_panel(root: Control) -> void:
 	title.add_theme_color_override("font_color", Color(1, 0.85, 0.5))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
+	var hint := _label("Échap pour fermer  ", 8)
+	hint.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
+	head.add_child(hint)
 	head.add_child(_small_button(" X ", func(): manage_panel.visible = false))
 
 	tabs = TabContainer.new()
@@ -387,11 +422,15 @@ func _build_manage_panel(root: Control) -> void:
 	vb.add_child(tabs)
 	_build_prices_tab()
 	_build_fish_tab()
+	_build_pond_tab()
 	_build_staff_tab()
 	_build_finance_tab()
 	_build_reviews_tab()
 	_build_goals_tab()
 	tabs.tab_changed.connect(func(_t): _refresh_manage())
+	var icons := ["coin", "fish", "health", "person", "finance", "reviews", "star"]
+	for i in icons.size():
+		tabs.set_tab_icon(i, load("res://assets/sprites/icon_%s.png" % icons[i]))
 
 
 func open_manage(tab: int) -> void:
@@ -400,7 +439,21 @@ func open_manage(tab: int) -> void:
 		return
 	manage_panel.visible = true
 	tabs.current_tab = tab
+	_refresh()
 	_refresh_manage()
+
+
+## Ferme la fenêtre ouverte la plus « haute ». Renvoie false s'il n'y en avait pas.
+func close_top_panel() -> bool:
+	if help_panel.visible or report_panel.visible:
+		return false
+	if manage_panel.visible:
+		manage_panel.visible = false
+		return true
+	if fisher_panel.visible:
+		main.select_fisher(null)
+		return true
+	return false
 
 
 func _tab(name: String) -> VBoxContainer:
@@ -412,29 +465,43 @@ func _tab(name: String) -> VBoxContainer:
 
 func _build_prices_tab() -> void:
 	var vb := _tab("Prix")
-	vb.add_child(_label("Tu fixes les prix. Trop cher : les pêcheurs repartent ou laissent une mauvaise note.", 8))
+	vb.add_child(_note("C'est toi qui fixes les prix. Trop cher : des pêcheurs repartent ou laissent une mauvaise note. Pas assez cher : tu perds de l'argent."))
 	var grid := GridContainer.new()
-	grid.columns = 6
+	grid.columns = 7
+	grid.add_theme_constant_override("h_separation", 4)
 	vb.add_child(grid)
 	for p in [["nokill", "Licence no kill (tout est relâché)"], ["kill", "Licence kill (garde le quota)"],
-			["quota", "Quota de la licence kill (poissons)"], ["buvette", "Boisson à la buvette"],
+			["quota", "Quota de la licence kill"], ["buvette", "Boisson à la buvette"],
 			["boutique", "Appâts à la boutique"]]:
 		var l := _label(p[1], 9)
-		l.custom_minimum_size.x = 190
+		l.custom_minimum_size.x = 170
 		grid.add_child(l)
-		grid.add_child(_small_button("-5", func(): _change_price(p[0], -5)))
-		grid.add_child(_small_button("-1", func(): _change_price(p[0], -1)))
-		var v := _label("", 9)
-		v.custom_minimum_size.x = 40
+		grid.add_child(_small_button(" -5 ", func(): _change_price(p[0], -5)))
+		grid.add_child(_small_button(" -1 ", func(): _change_price(p[0], -1)))
+		var v := _label("", 10)
+		v.custom_minimum_size.x = 44
 		v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		grid.add_child(v)
 		price_labels[p[0]] = v
-		grid.add_child(_small_button("+1", func(): _change_price(p[0], 1)))
-		grid.add_child(_small_button("+5", func(): _change_price(p[0], 5)))
-	price_info = _label("", 8)
+		grid.add_child(_small_button(" +1 ", func(): _change_price(p[0], 1)))
+		grid.add_child(_small_button(" +5 ", func(): _change_price(p[0], 5)))
+		var fb := _label("", 9)
+		fb.custom_minimum_size.x = 150
+		grid.add_child(fb)
+		price_feedback[p[0]] = fb
+	vb.add_child(HSeparator.new())
+	price_info = _label("", 9)
 	price_info.autowrap_mode = TextServer.AUTOWRAP_WORD
-	price_info.custom_minimum_size.x = 400
+	price_info.custom_minimum_size.x = 500
 	vb.add_child(price_info)
+
+
+func _note(text: String) -> Label:
+	var l := _label(text, 9)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD
+	l.custom_minimum_size.x = 500
+	l.add_theme_color_override("font_color", Color(0.72, 0.77, 0.82))
+	return l
 
 
 func _change_price(key: String, d: int) -> void:
@@ -445,27 +512,119 @@ func _change_price(key: String, d: int) -> void:
 	_refresh()
 
 
+## Ce que les clients pensent d'un prix : texte et couleur.
+func _price_opinion(key: String) -> Array:
+	if key == "quota":
+		var q := Game.kill_quota
+		if q == 0:
+			return ["licence kill sans intérêt", RED]
+		return ["généreux" if q >= 6 else ("normal" if q >= 2 else "très strict"), "#c8d0d8"]
+	var p: int = Game.prices[key]
+	# Prix de référence : ce que le client moyen trouve « cher » (budget moyen pour la licence)
+	var ref := 18.0 if key == "nokill" or key == "kill" else (7.0 if key == "buvette" else 11.0)
+	var r := p / ref
+	if p == 0:
+		return ["gratuit !", GOLD]
+	if r < 0.4:
+		return ["bon marché", GREEN]
+	if r < 0.65:
+		return ["correct", GREEN]
+	if r < 0.9:
+		return ["un peu cher", GOLD]
+	if r < 1.3:
+		return ["cher : des clients renoncent", RED]
+	return ["beaucoup trop cher", RED]
+
+
 func _build_fish_tab() -> void:
 	var vb := _tab("Alevins")
-	vb.add_child(_label("Achète des alevins pour rempoissonner. Les prix sont fixés par le pisciculteur.", 8))
+	vb.add_child(_note("Le pisciculteur vend des alevins (pas chers, mais il faut attendre qu'ils grandissent) ou des adultes (prêts à être pêchés). Choisis le nombre, puis Acheter."))
+	var top := HBoxContainer.new()
+	vb.add_child(top)
+	top.add_child(_label("Acheter des :", 9))
+	for opt in [[false, "Alevins"], [true, "Adultes"]]:
+		var b := Button.new()
+		b.text = opt[1]
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_size_override("font_size", 9)
+		b.pressed.connect(func(): buy_adult = opt[0]; _refresh())
+		top.add_child(b)
+		size_buttons[opt[0]] = b
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	vb.add_child(scroll)
+	var list := VBoxContainer.new()
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	list.add_theme_constant_override("separation", 1)
+	scroll.add_child(list)
+	# En-tête des colonnes
+	var header := HBoxContainer.new()
+	list.add_child(header)
+	for col in [["", 18], ["Espèce", 80], ["Dans l'eau", 50], ["Prix · taille", 84], ["Quantité", 0]]:
+		var hl := _label(col[0], 8)
+		hl.custom_minimum_size.x = col[1]
+		hl.add_theme_color_override("font_color", Color(0.65, 0.7, 0.75))
+		header.add_child(hl)
 	for sp in Game.SPECIES_ORDER:
+		var info: Dictionary = Game.SPECIES[sp]
+		buy_qty[sp] = 50 if info.fry_price < 1.0 else (10 if info.fry_price < 5.0 else 1)
 		var row := HBoxContainer.new()
-		vb.add_child(row)
+		row.tooltip_text = info.desc
+		row.mouse_filter = Control.MOUSE_FILTER_PASS
+		list.add_child(row)
 		var ic := TextureRect.new()
-		var fish_tex := "res://assets/sprites/fish_%s.png" % sp
-		ic.texture = load(fish_tex) if ResourceLoader.exists(fish_tex) else load("res://assets/sprites/fish_tanche.png")
+		ic.texture = load("res://assets/sprites/fish_%s.png" % sp)
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-		ic.custom_minimum_size = Vector2(16, 12)
+		ic.custom_minimum_size = Vector2(18, 12)
 		row.add_child(ic)
-		var l := _label("", 9)
-		l.custom_minimum_size.x = 150
-		row.add_child(l)
-		var b := _small_button("", func(): Game.buy_fish(sp))
-		b.custom_minimum_size.x = 130
+		var name_l := _label(info.name, 9)
+		name_l.custom_minimum_size.x = 80
+		name_l.tooltip_text = info.desc
+		name_l.mouse_filter = Control.MOUSE_FILTER_PASS
+		row.add_child(name_l)
+		var have := _label("", 9)
+		have.custom_minimum_size.x = 50
+		row.add_child(have)
+		var unit := _label("", 9)
+		unit.custom_minimum_size.x = 84
+		row.add_child(unit)
+		var steps := HBoxContainer.new()
+		steps.add_theme_constant_override("separation", 1)
+		row.add_child(steps)
+		for d in [-10, -1]:
+			steps.add_child(_small_button("%d" % d, func(): _change_qty(sp, d)))
+		var q := _label("", 10)
+		q.custom_minimum_size.x = 30
+		q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		steps.add_child(q)
+		for d in [1, 10, 100]:
+			steps.add_child(_small_button("+%d" % d, func(): _change_qty(sp, d)))
+		var b := _small_button("", func(): Game.buy_fish(sp, buy_qty[sp], buy_adult))
+		b.custom_minimum_size.x = 92
 		row.add_child(b)
 		var note := _label("", 8)
+		note.add_theme_color_override("font_color", Color(0.65, 0.7, 0.75))
 		row.add_child(note)
-		stock_rows[sp] = {"label": l, "button": b, "note": note}
+		stock_rows[sp] = {"have": have, "unit": unit, "qty": q, "button": b, "note": note, "row": row}
+
+
+func _change_qty(sp: String, d: int) -> void:
+	var q: int = buy_qty[sp]
+	# Depuis 1, les boutons +10 et +100 donnent un compte rond
+	if d >= 10 and q == 1:
+		q = d
+	else:
+		q += d
+	buy_qty[sp] = clampi(q, 1, 1000)
+	_refresh()
+
+
+func _build_pond_tab() -> void:
+	var vb := _tab("Étang")
+	pond_text = _rich(9)
+	vb.add_child(pond_text)
 
 
 func _build_staff_tab() -> void:
@@ -522,11 +681,13 @@ func _refresh_manage() -> void:
 	if not manage_panel.visible:
 		return
 	match tabs.current_tab:
-		3:
+		TAB.ETANG:
+			_refresh_pond()
+		TAB.FINANCES:
 			_refresh_finance()
-		4:
+		TAB.AVIS:
 			_refresh_reviews()
-		5:
+		TAB.OBJECTIFS:
 			_refresh_goals()
 
 
@@ -570,6 +731,58 @@ func _refresh_finance() -> void:
 	loan_button.disabled = Game.loan_days_left > 0
 
 
+func _refresh_pond() -> void:
+	var pond = Game.pond
+	var units := maxf(Game.water_units(), 1.0)
+	var cap: float = pond.food_capacity_kg(units, Game.health, Game.plants, Game.aerators)
+	var peaceful: float = pond.biomass_kg(true)
+	var load := peaceful / maxf(cap, 1.0)
+	var load_col := GREEN if load < 1.0 else (GOLD if load < 1.3 else RED)
+	var t := "[b]L'étang : %d poissons, %s au total[/b]   [color=#a0a8b0]%s · eau %d %%[/color]\n" % [
+		pond.total_count(), Pond.weight_text(pond.biomass_kg() * 1000.0), Game.season(), int(Game.health)]
+	t += "Nourriture des poissons non carnassiers : [color=%s]%d %% utilisée[/color] (%s sur %s possibles). " % [
+		load_col, int(load * 100), Pond.weight_text(peaceful * 1000.0), Pond.weight_text(cap * 1000.0)]
+	t += "[color=#a0a8b0]Au-delà de 100 %, les poissons grandissent mal et l'eau se dégrade. Plantes, aérateur et santé de l'eau augmentent la nourriture.[/color]\n"
+	t += "[table=7][cell][b]Espèce  [/b][/cell][cell][b]Nombre  [/b][/cell][cell][b]Pêchables  [/b][/cell][cell][b]Adultes  [/b][/cell][cell][b]Taille moy.  [/b][/cell][cell][b]Plus gros  [/b][/cell][cell][b]Frai[/b][/cell]"
+	for sp in Game.SPECIES_ORDER:
+		var st: Dictionary = pond.stats(sp)
+		var info: Dictionary = Game.SPECIES[sp]
+		if st.count == 0 and not Game.can_buy_species(sp):
+			continue
+		var col := "#e8e8e0" if st.count > 0 else "#707880"
+		var big := "-"
+		if st.count > 0:
+			big = "%d cm" % int(st.max)
+			if Pond.is_legend(sp, st.max):
+				big = "[color=%s]%d cm ★[/color]" % [GOLD, int(st.max)]
+		var spawn: String = "ne se reproduit pas" if info.mature <= 0.0 else Game.MONTH_NAMES[info.spawn].to_lower()
+		t += "[cell][color=%s]%s%s[/color]  [/cell][cell]%d[/cell][cell]%d[/cell][cell]%s[/cell][cell]%s[/cell][cell]%s[/cell][cell][color=#a0a8b0]%s[/color][/cell]" % [
+			col, info.name, " (C)" if info.get("pred", false) else "", st.count, st.catchable,
+			("%d" % st.adults) if info.mature > 0.0 else "-",
+			("%d cm" % int(st.avg)) if st.count > 0 else "-", big, spawn]
+	t += "[/table]\n[color=#a0a8b0](C) = carnassier : il mange les poissons plus petits que lui. ★ = taille légendaire.[/color]\n"
+	if not Game.history.is_empty():
+		var last: Dictionary = Game.history[-1]
+		var parts := []
+		for k in [["born", "nés"], ["eaten", "mangés par les carnassiers"], ["died", "morts naturellement"]]:
+			var n := 0
+			for sp in last.get(k[0], {}):
+				n += last[k[0]][sp]
+			if n > 0:
+				parts.append("%d %s" % [n, k[1]])
+		if parts.size() > 0:
+			t += "Dernière nuit : %s.\n" % ", ".join(parts)
+	t += "\n[b]Records de l'étang[/b] (plus gros poissons pris)\n"
+	if pond.records.is_empty():
+		t += "  Aucun pour l'instant.\n"
+	for sp in Game.SPECIES_ORDER:
+		if pond.records.has(sp):
+			var r: Dictionary = pond.records[sp]
+			t += "  %s : %d cm, %s, par %s (jour %d)%s\n" % [Game.SPECIES[sp].name, int(round(r.cm)),
+				Pond.weight_text(r.g), r.by, r.day, ("  [color=%s]★ légendaire[/color]" % GOLD) if Pond.is_legend(sp, r.cm) else ""]
+	pond_text.text = t
+
+
 func _refresh_reviews() -> void:
 	var t := "[b]Note de l'étang : %.1f / 5[/b]  %s  (moyenne des %d derniers avis)\n" % [
 		Game.reputation(), _stars_bb(Game.reputation()), Game.reviews.size()]
@@ -593,6 +806,82 @@ func _refresh_goals() -> void:
 		t += "%s  %.1f étoiles : %s  %s\n" % [_stars_bb(u.stars), u.stars, u.text,
 			("[color=%s]débloqué[/color]" % GREEN) if ok else "[color=#a0a8b0]verrouillé[/color]"]
 	goals_text.text = t
+
+
+# ------------------------------------------------------------------ fiche d'un pêcheur
+func _build_fisher_panel(root: Control) -> void:
+	fisher_panel = PanelContainer.new()
+	fisher_panel.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	fisher_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	fisher_panel.offset_left = -176
+	fisher_panel.offset_right = -4
+	fisher_panel.offset_top = 26
+	fisher_panel.offset_bottom = 250
+	fisher_panel.visible = false
+	root.add_child(fisher_panel)
+	var vb := VBoxContainer.new()
+	fisher_panel.add_child(vb)
+	var head := HBoxContainer.new()
+	vb.add_child(head)
+	var title := _label("FICHE DU PÊCHEUR", 9)
+	title.add_theme_color_override("font_color", Color(1, 0.85, 0.5))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(title)
+	head.add_child(_small_button(" X ", func(): main.select_fisher(null)))
+	fisher_text = _rich(8)
+	vb.add_child(fisher_text)
+
+
+func show_fisher(f: Node2D) -> void:
+	fisher_target = f
+	fisher_last = ""
+	fisher_panel.visible = f != null
+	_refresh_fisher()
+
+
+func _refresh_fisher() -> void:
+	if not fisher_panel.visible:
+		return
+	if not is_instance_valid(fisher_target) or fisher_target.is_queued_for_deletion() \
+			or fisher_target.state == fisher_target.S.LEAVING:
+		if not fisher_last.contains("Il est reparti"):
+			fisher_last += "\n[i]Il est reparti.[/i]"
+		fisher_text.text = fisher_last
+		return
+	var f := fisher_target
+	var mood: float = f.current_mood()
+	var mood_txt := "ravi" if mood >= 0.75 else ("content" if mood >= 0.6 else ("mitigé" if mood >= 0.45 else "mécontent"))
+	var mood_col := GREEN if mood >= 0.6 else (GOLD if mood >= 0.45 else RED)
+	var t := "[b]%s[/b]\n" % f.who_text()
+	t += "%s · budget %d €\n" % [f.license_text().capitalize(), f.budget]
+	if f.state == f.S.FISHING:
+		t += "Pêche depuis %s (reste ~%s)\n" % [_hours_text(f.fished_hours), _hours_text(maxf(0.0, f.stay_hours - f.fished_hours))]
+	else:
+		t += "En route vers son ponton\n"
+	t += "Humeur : [color=%s]%s (%d %%)[/color]\n" % [mood_col, mood_txt, int(mood * 100)]
+	if f.bubble != null and f.bubble.visible:
+		t += "[i]« %s »[/i]\n" % f.bubble_label.text
+	t += "\n[b]Prises : %d[/b]\n" % f.catch_log.size()
+	if f.catch_log.is_empty():
+		t += "[color=#a0a8b0]Rien pour l'instant.[/color]\n"
+	for i in range(f.catch_log.size() - 1, -1, -1):
+		var c: Dictionary = f.catch_log[i]
+		var line := "%02dh  %s %d cm, %s" % [int(c.hour), Game.SPECIES[c.sp].name, int(round(c.l)), Pond.weight_text(c.g)]
+		if c.kept:
+			line += " [color=%s](gardé)[/color]" % GOLD
+		if c.legend:
+			line = "[color=%s]★ %s[/color]" % [GOLD, line]
+		elif c.record:
+			line += " [color=%s]record ![/color]" % GREEN
+		t += line + "\n"
+	fisher_last = t
+	fisher_text.text = t
+
+
+func _hours_text(h: float) -> String:
+	var hh := int(h)
+	var mm := int((h - hh) * 60.0) / 10 * 10
+	return "%dh%02d" % [hh, mm]
 
 
 # ------------------------------------------------------------------ bilan de fin de journée
@@ -664,10 +953,20 @@ func show_report(r: Dictionary) -> void:
 	t += "    Santé : %d %% → %d %%\n" % [int(r.health_start), int(r.health_end)]
 	var parts := []
 	for sp in Game.SPECIES_ORDER:
-		var a := int(r.stock_start[sp])
-		var b := int(r.stock_end[sp])
+		var a := int(r.stock_start.get(sp, 0))
+		var b := int(r.stock_end.get(sp, 0))
+		if a == 0 and b == 0:
+			continue
 		parts.append("%s %d → [color=%s]%d[/color]" % [Game.SPECIES[sp].name, a, GREEN if b >= a else RED, b])
-	t += "    " + ", ".join(parts) + "\n"
+	t += "    Poissons : " + ", ".join(parts) + "\n"
+	var nb := {"born": 0, "eaten": 0, "died": 0}
+	for k in nb:
+		for sp in r.get(k, {}):
+			nb[k] += r[k][sp]
+	t += "    Cette nuit : %d naissances, %d mangés par les carnassiers, %d morts naturelles\n" % [nb.born, nb.eaten, nb.died]
+	for lg in r.get("legends", []):
+		t += "    [color=%s]★ Prise légendaire : %s de %d cm par %s[/color]\n" % [GOLD,
+			Game.SPECIES[lg.sp].name.to_lower(), int(round(lg.l)), lg.by]
 	for e in r.get("events", []):
 		t += "[color=%s]• %s[/color]\n" % [GOLD, e]
 	if r.has("month_summary"):
@@ -699,13 +998,15 @@ func _build_help_panel(root: Control) -> void:
 		+ "Tu gères un étang de pêche. Les pêcheurs arrivent, prennent une licence à l'accueil " \
 		+ "(no kill ou kill), s'installent sur un ponton libre, pêchent puis repartent en laissant un avis.\n\n" \
 		+ "• [b]Pontons[/b] : un pêcheur par ponton. Pas de ponton libre = client perdu.\n" \
+		+ "• [b]Poissons[/b] : chaque poisson a sa taille, grandit, se reproduit au printemps et les carnassiers mangent les plus petits. Quelques rares deviennent légendaires.\n" \
+		+ "• [b]Clique sur un pêcheur[/b] pour voir son humeur et ses prises.\n" \
 		+ "• [b]Gestion[/b] (icônes en bas à droite) : prix des licences et des commerces, alevins, " \
 		+ "employés, finances, avis et objectifs.\n" \
 		+ "• [b]Garde-pêche[/b] : sans lui, les resquilleurs et les tricheurs ne paient jamais d'amende.\n" \
 		+ "• [b]Santé de l'étang[/b] : baisse avec les déchets. Agent d'entretien, poubelles, plantes et aérateur la protègent.\n" \
 		+ "• [b]Note[/b] : moyenne des avis. Plus elle monte, plus il vient de monde, et elle débloque du contenu.\n" \
 		+ "• Une journée = un bilan. 4 journées = un mois, 48 = une saison de pêche.\n\n" \
-		+ "Raccourcis : Espace = pause, 1/2/3 = vitesse, clic droit = annuler l'outil."
+		+ "Raccourcis : Espace = pause, 1/2/3 = vitesse, G = gestion, Échap = fermer, clic droit = annuler l'outil."
 	vb.add_child(rt)
 	var b := Button.new()
 	b.text = "C'est parti !"
@@ -745,27 +1046,42 @@ func _refresh() -> void:
 		speed_buttons[s].button_pressed = (s == Game.speed)
 	for k in price_labels:
 		price_labels[k].text = ("%d" % Game.kill_quota) if k == "quota" else ("%d €" % Game.prices[k])
+		var op: Array = _price_opinion(k)
+		price_feedback[k].text = op[0]
+		price_feedback[k].add_theme_color_override("font_color", Color(op[1]))
 	if price_info:
 		var shops := []
 		if not Game.has_buvette:
 			shops.append("buvette")
 		if not Game.has_boutique:
 			shops.append("boutique")
-		price_info.text = "Pêcheurs attendus : environ %.1f par heure (selon la note et le prix de la licence la moins chère)." % Game.arrival_rate()
+		var daily := Game.expected_daily_visitors()
+		price_info.text = "Pêcheurs attendus aujourd'hui : environ %d (selon la note, le prix de la licence la moins chère et la saison : %s). Il en vient surtout le matin et en début d'après-midi. Un pêcheur occupe un ponton 2 à 6 heures : prévois assez de pontons (%d actuellement)." % [
+			int(round(daily)), Game.season().to_lower(), Game.pontons]
 		if shops.size() > 0:
 			price_info.text += " Pas encore construit : %s." % ", ".join(shops)
+	for k in size_buttons:
+		size_buttons[k].set_pressed_no_signal(k == buy_adult)
 	for sp in stock_rows:
 		var row: Dictionary = stock_rows[sp]
 		var info: Dictionary = Game.SPECIES[sp]
-		row.label.text = "%s : %d dans l'étang" % [info.name, int(Game.stock[sp])]
-		if info.price <= 0:
-			row.button.text = "Ne s'achète pas"
+		var n: int = Game.pond.count(sp)
+		row.have.text = "%d" % n
+		var price: float = info.adult_price if buy_adult else info.fry_price
+		var length: float = info.adult_len if buy_adult else info.fry_len
+		row.qty.text = "%d" % buy_qty[sp]
+		if price <= 0.0:
+			row.unit.text = "-"
+			row.button.text = "Pas en vente"
 			row.button.disabled = true
-			row.note.text = "Protégée : relâche obligatoire" if info.protected else ""
-		else:
-			row.button.text = "+%d alevins : %d €" % [info.batch, info.price * info.batch]
-			row.button.disabled = not Game.can_buy_species(sp)
-			row.note.text = "" if Game.can_buy_species(sp) else "Débloqué à %.1f étoiles" % Game.unlock_info(sp).stars
+			row.note.text = "protégée" if info.get("protected", false) else ""
+			continue
+		row.unit.text = ("%s € · %d cm" % [("%.2f" % price).replace(".", ","), int(length)]).replace(",00", "")
+		var cost: int = Game.fish_price(sp, buy_adult, buy_qty[sp])
+		row.button.text = "Acheter : %d €" % cost
+		var ok := Game.species_unlocked(sp)
+		row.button.disabled = not ok or cost > Game.money
+		row.note.text = "" if ok else "à %.1f ★" % Game.unlock_info(Game.SPECIES_UNLOCK[sp]).stars
 	for role in staff_checks:
 		staff_checks[role].set_pressed_no_signal(Game.staff[role])
 
@@ -777,5 +1093,6 @@ func _process(delta: float) -> void:
 	clients_label.text = "%d/%d" % [Game.fishers_present, Game.pontons]
 	refresh_timer -= delta
 	if refresh_timer <= 0.0:
-		refresh_timer = 0.5
+		refresh_timer = 0.3
 		_refresh_manage()
+		_refresh_fisher()
