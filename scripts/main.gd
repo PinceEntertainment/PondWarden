@@ -60,6 +60,8 @@ var entrance := Vector2i(16, H - 1)
 
 var tool: String = "observe"
 var hover_cell := Vector2i(-1, -1)
+var water_life_dirty := false
+var last_paint_cell := Vector2i(-1, -1)
 var painting := false                 # bouton gauche maintenu (creuser / remblayer en glissant)
 var arrival_acc := 0.0
 var regular_plan: Array = []          # habitués attendus aujourd'hui : {id, hour, stay}
@@ -378,33 +380,62 @@ func _clear_reeds(c: Vector2i, radius: int) -> void:
 ## Calcule, pour chaque case, la distance (en cases, plafonnée) à la rive :
 ## pour une case d'eau, la distance à la terre ; pour une case de terre, à l'eau.
 ## Sert à dessiner les dégradés (eau profonde, peu profonde, sable, herbe grasse).
-func _compute_dist() -> void:
-	dist.resize(W * H)
-	dist.fill(DIST_MAX + 1)
-	var queue: Array[Vector2i] = []
-	for y in H:
-		for x in W:
-			var c := Vector2i(x, y)
-			var w := is_water(c)
+## `write` : zone à recalculer (toute la carte par défaut). Après un coup de pelle, seules les cases
+## proches changent, et on ne parcourt qu'un petit carré autour : c'est ce qui rend le creusage fluide.
+func _compute_dist(write := Rect2i()) -> void:
+	var full := Rect2i(0, 0, W, H)
+	if write.size == Vector2i.ZERO:
+		write = full
+		dist.resize(W * H)
+	write = write.intersection(full)
+	# Un chemin de DIST_MAX cases ne sort jamais de cette marge : le résultat dans `write` est exact.
+	var e := write.grow(DIST_MAX + 1).intersection(full)
+	var ew := e.size.x
+	var eh := e.size.y
+	var wat := PackedByteArray()
+	wat.resize(ew * eh)
+	var ld := PackedInt32Array()
+	ld.resize(ew * eh)
+	ld.fill(DIST_MAX + 1)
+	for ly in eh:
+		for lx in ew:
+			wat[ly * ew + lx] = 1 if tiles[(e.position.y + ly) * W + e.position.x + lx] == T.WATER else 0
+	var queue := PackedInt32Array()
+	# Cases de bord : un voisin (même hors de la zone) n'est pas du même type
+	for ly in eh:
+		var y := e.position.y + ly
+		for lx in ew:
+			var x := e.position.x + lx
+			var w := tiles[y * W + x] == T.WATER
 			for d in DIRS8:
-				var n: Vector2i = c + d
-				if in_map(n) and is_water(n) != w:
-					dist[idx(c)] = 1
-					queue.append(c)
+				var nx: int = x + d.x
+				var ny: int = y + d.y
+				if nx >= 0 and ny >= 0 and nx < W and ny < H and (tiles[ny * W + nx] == T.WATER) != w:
+					ld[ly * ew + lx] = 1
+					queue.append(ly * ew + lx)
 					break
 	var head := 0
 	while head < queue.size():
-		var c: Vector2i = queue[head]
+		var li := queue[head]
 		head += 1
-		var dc := dist[idx(c)]
+		var dc := ld[li]
 		if dc >= DIST_MAX:
 			continue
-		var w := is_water(c)
+		var lx := li % ew
+		var ly := li / ew
+		var w := wat[li]
 		for d in DIRS8:
-			var n: Vector2i = c + d
-			if in_map(n) and is_water(n) == w and dist[idx(n)] > dc + 1:
-				dist[idx(n)] = dc + 1
-				queue.append(n)
+			var nx: int = lx + d.x
+			var ny: int = ly + d.y
+			if nx < 0 or ny < 0 or nx >= ew or ny >= eh:
+				continue
+			var ni := ny * ew + nx
+			if wat[ni] == w and ld[ni] > dc + 1:
+				ld[ni] = dc + 1
+				queue.append(ni)
+	for y in range(write.position.y, write.end.y):
+		for x in range(write.position.x, write.end.x):
+			dist[y * W + x] = ld[(y - e.position.y) * ew + (x - e.position.x)]
 
 
 ## Taille au sol d'une construction tournée de `rot` quarts de tour.
@@ -484,10 +515,7 @@ func _update_astar_cell(c: Vector2i) -> void:
 
 ## Recalcule les compteurs (eau, plantes...) après une modification.
 func _refresh_world() -> void:
-	var water := 0
-	for t in tiles:
-		if t == T.WATER:
-			water += 1
+	var water := tiles.count(T.WATER)
 	var counts := {}
 	for k in FOOTPRINT:
 		counts[k] = 0
@@ -505,7 +533,8 @@ func _refresh_world() -> void:
 	Game.cover = reeds.size()
 	Game.stats_changed.emit()
 	build_layer.queue_redraw()
-	water_life.on_map_changed()
+	# Les remous sont recalculés une fois le geste fini, pas à chaque case creusée
+	water_life_dirty = true
 
 
 func find_path(from: Vector2i, to: Vector2i) -> PackedVector2Array:
@@ -544,7 +573,7 @@ func _repaint(area: Rect2i) -> void:
 
 func _terrain_changed(c: Vector2i) -> void:
 	_update_astar_cell(c)
-	_compute_dist()
+	_compute_dist(Rect2i(c - Vector2i(DIST_MAX + 1, DIST_MAX + 1), Vector2i(DIST_MAX * 2 + 3, DIST_MAX * 2 + 3)))
 	_clear_reeds(c, 2)
 	_repaint(Rect2i(c - Vector2i(DIST_MAX + 1, DIST_MAX + 1), Vector2i(DIST_MAX * 2 + 3, DIST_MAX * 2 + 3)))
 	terrain_tex.update(terrain_img)
@@ -712,10 +741,16 @@ func _unhandled_input(event: InputEvent) -> void:
 			hud.update_tool_hint()
 			# Creuser et remblayer se font aussi en glissant la souris
 			if painting and (tool == "dig" or tool == "fill"):
-				apply_tool(c, true)
+				# On suit la souris case par case, même quand elle va vite
+				var from := last_paint_cell if in_map(last_paint_cell) else c
+				var steps := maxi(absi(c.x - from.x), absi(c.y - from.y))
+				for k in range(1, steps + 1):
+					apply_tool(Vector2i(Vector2(from).lerp(Vector2(c), float(k) / steps).round()), true)
+				last_paint_cell = c
 	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			painting = event.pressed
+			last_paint_cell = _mouse_cell()
 			if event.pressed:
 				if tool == "observe":
 					select_fisher(fisher_at(get_global_mouse_position()))
@@ -848,6 +883,9 @@ func _update_tint() -> void:
 
 func _process(delta: float) -> void:
 	_update_tint()
+	if water_life_dirty and not painting:
+		water_life_dirty = false
+		water_life.on_map_changed()
 	# Flèches ou ZQSD/WASD pour déplacer la vue quand on a zoomé
 	var move := Vector2.ZERO
 	if Input.is_physical_key_pressed(KEY_LEFT) or Input.is_physical_key_pressed(KEY_A):
