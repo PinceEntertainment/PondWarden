@@ -14,6 +14,9 @@ func _process(_delta: float) -> bool:
 	frames += 1
 	var game = root.get_node("Game")
 	if frames == 2:
+		if OS.get_environment("LANG_GAME") != "":
+			TranslationServer.set_locale(OS.get_environment("LANG_GAME"))
+			main.rebuild_hud()
 		game.speed = 30
 		main.hud.help_panel.visible = false
 		game.day_ended.connect(func(r):
@@ -26,6 +29,11 @@ func _process(_delta: float) -> bool:
 			print("  poissons %d, nés %d, mangés %d, légendes %s, charge %d%%" % [game.pond.total_count(), nb, ne, str(r.legends), int(r.load * 100)])
 			if r.has("month_summary"):
 				print("  MOIS : ", r.month_summary.title, " résultat ", r.month_summary.income_total - r.month_summary.expenses_total)
+			# Ouvre chaque onglet et la fiche d'un pêcheur pour vérifier les textes
+			for t in 7:
+				main.hud.open_manage(t)
+			main.hud.manage_panel.visible = false
+			main.hud.show_fisher(null)
 			game.start_next_day())
 		# Teste les outils
 		var bank := Vector2i(-1, -1)

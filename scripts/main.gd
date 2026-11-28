@@ -498,7 +498,7 @@ func _terrain_changed(c: Vector2i) -> void:
 ## Renvoie "" si l'action est possible, sinon la raison du refus.
 func check_tool(c: Vector2i) -> String:
 	if not in_map(c):
-		return "Hors de la carte"
+		return tr("Off the map")
 	var cost: int = Game.COSTS.get(tool, 0)
 	var reason := ""
 	match tool:
@@ -506,49 +506,49 @@ func check_tool(c: Vector2i) -> String:
 			return ""
 		"dig":
 			if (tile(c) != T.GRASS and tile(c) != T.PATH) or in_accueil(c) or occ.has(c):
-				reason = "Creuse sur de l'herbe ou un chemin"
+				reason = tr("Dig on grass or a path")
 			elif not is_bank(c):
-				reason = "L'étang s'agrandit à partir de la berge"
+				reason = tr("The pond grows from its bank")
 			elif c.y >= H - 6 or c.y <= 7 or c.x <= 5 or c.x >= W - 6:
-				reason = "Trop près du bord"
+				reason = tr("Too close to the edge")
 		"fill":
 			if not is_water(c):
-				reason = "Remblaie une case d'eau"
+				reason = tr("Fill a water tile")
 			elif occ.has(c):
-				reason = "Retire d'abord ce qui est posé dessus"
+				reason = tr("Remove what is built on it first")
 			elif Game.water_tiles <= 200:
-				reason = "L'étang ne peut pas être plus petit"
+				reason = tr("The pond cannot be smaller")
 			elif _ponton_near(c, 6):
-				reason = "Trop près d'un ponton"
+				reason = tr("Too close to a pontoon")
 		"ponton":
 			if (tile(c) != T.GRASS and tile(c) != T.PATH) or in_accueil(c) or occ.has(c):
-				reason = "Pose le ponton sur une berge libre"
+				reason = tr("Place the pontoon on a free bank")
 			elif not is_bank(c):
-				reason = "Un ponton se pose sur la berge"
+				reason = tr("A pontoon goes on the bank")
 			elif _ponton_near(c, PONTON_SPACING):
-				reason = "Trop près d'un autre ponton"
+				reason = tr("Too close to another pontoon")
 		"plant", "aerator":
 			for dy in 2:
 				for dx in 2:
 					var n := c + Vector2i(dx, dy)
 					if not is_water(n) or occ.has(n):
-						reason = "Se pose dans l'eau, sur 2 x 2 cases libres"
+						reason = tr("Goes in the water, on 2 x 2 free tiles")
 		"bench", "bin", "boutique", "buvette":
 			var fp: Vector2i = FOOTPRINT[tool]
 			for dy in fp.y:
 				for dx in fp.x:
 					var n := c + Vector2i(dx, dy)
 					if not in_map(n) or tile(n) != T.GRASS or occ.has(n) or in_accueil(n):
-						reason = "Se pose sur de l'herbe libre (%d x %d cases)" % [fp.x, fp.y]
+						reason = tr("Goes on free grass (%d x %d tiles)") % [fp.x, fp.y]
 			if reason == "" and (tool == "buvette" or tool == "boutique") and _count(tool) > 0:
-				reason = "Une seule %s pour l'instant" % ("buvette" if tool == "buvette" else "boutique")
+				reason = tr("Only one %s for now") % (tr("snack bar") if tool == "buvette" else tr("bait shop"))
 		"demolish":
 			if not occ.has(c):
-				reason = "Rien à démolir ici"
+				reason = tr("Nothing to demolish here")
 	if reason == "" and Game.unlock_info(tool).size() > 0 and not Game.is_unlocked(tool):
-		reason = "Débloqué quand l'étang atteint %.1f étoiles" % Game.unlock_info(tool).stars
+		reason = tr("Unlocked when the pond reaches %.1f stars") % Game.unlock_info(tool).stars
 	if reason == "" and cost > 0 and not Game.can_afford(cost):
-		reason = "Pas assez d'argent"
+		reason = tr("Not enough money")
 	return reason
 
 
@@ -593,14 +593,14 @@ func apply_tool(c: Vector2i, quiet := false) -> void:
 			_remove(a)
 			var refund: int = Game.COSTS[what] / 2
 			Game.earn(refund, "demolition")
-			float_text(cell_center(a), "+%d €" % refund, Color(0.6, 1, 0.6))
+			float_text(cell_center(a), tr("+$%d") % refund, Color(0.6, 1, 0.6))
 			for f in fisher_root.get_children():
 				if f.spot == a:
 					f.leave()
 	if cost > 0:
 		Game.spend(cost, "construction")
 		if not quiet:
-			float_text(cell_center(c), "-%d €" % cost, Color(1, 0.7, 0.5))
+			float_text(cell_center(c), tr("-$%d") % cost, Color(1, 0.7, 0.5))
 	_refresh_world()
 
 
@@ -698,6 +698,22 @@ func fisher_at(p: Vector2) -> Node2D:
 	return best
 
 
+## Reconstruit l'interface (après un changement de langue), sans toucher à la partie.
+func rebuild_hud() -> void:
+	var help: bool = hud.help_panel.visible
+	var sel := selected_fisher
+	remove_child(hud)
+	hud.queue_free()
+	hud = Hud.new()
+	hud.main = self
+	hud.show_help = help
+	add_child(hud)
+	if not Game.day_running and not Game.history.is_empty():
+		hud.show_report(Game.history[-1])
+	if is_instance_valid(sel):
+		select_fisher(sel)
+
+
 func select_fisher(f: Node2D) -> void:
 	if is_instance_valid(selected_fisher):
 		selected_fisher.selected = false
@@ -786,7 +802,7 @@ func _spawn_fisher(regular_id := "", stay := 0.0) -> void:
 	if spot.x < 0:
 		Game.report.lost = Game.report.get("lost", 0) + 1
 		if regular_id != "":
-			Game.notify.emit("%s est reparti : aucun ponton libre." % Look.regulars()[regular_id].name,
+			Game.notify.emit(tr("%s left: no free pontoon.") % Look.regulars()[regular_id].name,
 				Color(1, 0.7, 0.5))
 		return
 	var f: Node2D = FisherScene.new()

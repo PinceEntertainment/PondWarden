@@ -21,8 +21,8 @@ const SECONDS_PER_HOUR := 8.0       # secondes réelles par heure de jeu, à vit
 const DAYS_PER_MONTH := 4           # une boucle = une journée, 4 journées = un mois
 const MONTHS_PER_YEAR := 12         # 48 journées = une saison de pêche
 const START_MONTH := 2              # la partie commence en mars, à l'ouverture
-const MONTH_NAMES := ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août",
-	"Septembre", "Octobre", "Novembre", "Décembre"]
+const MONTH_NAMES := ["January", "February", "March", "April", "May", "June", "July", "August",
+	"September", "October", "November", "December"]
 
 # ------------------------------------------------------------------ argent
 const START_MONEY := 2000
@@ -37,17 +37,17 @@ const COSTS := {
 
 ## Amendes (encaissées seulement si le garde-pêche constate l'infraction).
 const FINES := {"sans_licence": 150, "sur_prise": 50, "protegee": 150, "maille": 80}
-const FINE_NAMES := {"sans_licence": "pêche sans licence", "sur_prise": "prise excessive",
-	"protegee": "espèce protégée gardée", "maille": "poisson sous la taille légale"}
+const FINE_NAMES := {"sans_licence": "fishing without a license", "sur_prise": "keeping too many fish",
+	"protegee": "keeping a protected species", "maille": "keeping an undersized fish"}
 
 ## Employés : salaire par journée.
 const STAFF := {
-	"garde": {"name": "Garde-pêche", "wage": 70,
-		"desc": "Fait des rondes, contrôle licences et prises, dresse les amendes."},
-	"agent": {"name": "Agent d'entretien", "wage": 60,
-		"desc": "Ramasse les déchets : la santé de l'étang remonte chaque nuit."},
-	"accueil": {"name": "Accueil", "wage": 50,
-		"desc": "Vend les licences. Sans lui, des clients repartent et l'attente agace."},
+	"garde": {"name": "Warden", "wage": 70,
+		"desc": "Patrols, checks licenses and catches, hands out fines."},
+	"agent": {"name": "Groundskeeper", "wage": 60,
+		"desc": "Picks up litter: the pond's health goes up every night."},
+	"accueil": {"name": "Reception", "wage": 50,
+		"desc": "Sells licenses. Without one, some anglers leave and waiting annoys them."},
 }
 
 ## Emprunt bancaire proposé quand la trésorerie est basse.
@@ -60,6 +60,7 @@ const CELLS_PER_UNIT := 56.0
 
 ## Les espèces et leur biologie sont décrites dans pond.gd.
 const Pond := preload("res://scripts/pond.gd")
+const I18n := preload("res://scripts/i18n.gd")
 const SPECIES: Dictionary = Pond.SPECIES
 const SPECIES_ORDER: Array = Pond.ORDER
 
@@ -67,16 +68,16 @@ const SPECIES_ORDER: Array = Pond.ORDER
 ## assez d'avis pour être fiable).
 const MIN_REVIEWS_FOR_UNLOCK := 8
 const UNLOCKS := [
-	{"key": "boutique", "stars": 3.0, "text": "Boutique d'appâts (construction)"},
-	{"key": "brochet", "stars": 3.0, "text": "Brochets chez le pisciculteur"},
-	{"key": "truite", "stars": 3.0, "text": "Truites arc-en-ciel chez le pisciculteur"},
-	{"key": "buvette", "stars": 3.5, "text": "Buvette (construction)"},
-	{"key": "aerator", "stars": 3.5, "text": "Aérateur (construction)"},
-	{"key": "sandre", "stars": 3.5, "text": "Sandres et black-bass chez le pisciculteur"},
-	{"key": "competitrice", "stars": 4.0, "text": "Sophie la compétitrice devient une habituée"},
-	{"key": "esturgeon", "stars": 4.0, "text": "Esturgeons chez le pisciculteur"},
-	{"key": "silure", "stars": 4.5, "text": "Silures chez le pisciculteur"},
-	{"key": "renommee", "stars": 4.5, "text": "Étang réputé : +30 % de visiteurs"},
+	{"key": "boutique", "stars": 3.0, "text": "Bait shop (building)"},
+	{"key": "brochet", "stars": 3.0, "text": "Pike at the fish farm"},
+	{"key": "truite", "stars": 3.0, "text": "Rainbow trout at the fish farm"},
+	{"key": "buvette", "stars": 3.5, "text": "Snack bar (building)"},
+	{"key": "aerator", "stars": 3.5, "text": "Aerator (building)"},
+	{"key": "sandre", "stars": 3.5, "text": "Zander and black bass at the fish farm"},
+	{"key": "competitrice", "stars": 4.0, "text": "Sophie the competitor becomes a regular"},
+	{"key": "esturgeon", "stars": 4.0, "text": "Sturgeon at the fish farm"},
+	{"key": "silure", "stars": 4.5, "text": "Catfish at the fish farm"},
+	{"key": "renommee", "stars": 4.5, "text": "Famous pond: +30% visitors"},
 ]
 ## Espèces qui demandent un déblocage (sinon elles sont en vente dès le début).
 const SPECIES_UNLOCK := {"brochet": "brochet", "truite": "truite", "sandre": "sandre",
@@ -126,6 +127,7 @@ var history: Array = []             # bilans des journées passées
 
 
 func _ready() -> void:
+	I18n.setup()
 	# Le peuplement de départ : un étang de pêche ordinaire
 	for p in [["gardon", 260, 16.0], ["gardon", 120, 8.0], ["rotengle", 80, 15.0], ["ablette", 100, 10.0],
 			["breme", 35, 32.0], ["tanche", 20, 33.0], ["carpe", 16, 52.0], ["carpe", 3, 70.0],
@@ -173,12 +175,12 @@ func day_in_month(d: int = day) -> int:
 
 func season(d: int = day) -> String:
 	var m := month_index(d)
-	return ["Hiver", "Hiver", "Printemps", "Printemps", "Printemps", "Été", "Été", "Été",
-		"Automne", "Automne", "Automne", "Hiver"][m]
+	return [tr("Winter"), tr("Winter"), tr("Spring"), tr("Spring"), tr("Spring"), tr("Summer"), tr("Summer"), tr("Summer"),
+		tr("Autumn"), tr("Autumn"), tr("Autumn"), tr("Winter")][m]
 
 
 func date_text(d: int = day) -> String:
-	return "%s, jour %d/%d · An %d" % [MONTH_NAMES[month_index(d)], day_in_month(d), DAYS_PER_MONTH, year(d)]
+	return tr("%s, day %d/%d · Year %d") % [tr(MONTH_NAMES[month_index(d)]), day_in_month(d), DAYS_PER_MONTH, year(d)]
 
 
 # ------------------------------------------------------------------ argent
@@ -202,11 +204,11 @@ func earn(amount: int, category: String) -> void:
 
 func take_loan() -> bool:
 	if loan_days_left > 0:
-		notify.emit("Un emprunt est déjà en cours.", Color(1, 0.6, 0.5))
+		notify.emit(tr("A loan is already running."), Color(1, 0.6, 0.5))
 		return false
 	earn(LOAN_AMOUNT, "emprunt")
 	loan_days_left = LOAN_DAYS
-	notify.emit("La banque vous prête %d €." % LOAN_AMOUNT, Color(0.7, 1, 0.7))
+	notify.emit(tr("The bank lends you $%d.") % LOAN_AMOUNT, Color(0.7, 1, 0.7))
 	return true
 
 
@@ -257,15 +259,15 @@ func buy_fish(sp: String, n: int, adult: bool) -> bool:
 		return false
 	var cost := fish_price(sp, adult, n)
 	if not can_afford(cost):
-		notify.emit("Pas assez d'argent pour cet achat.", Color(1, 0.5, 0.4))
+		notify.emit(tr("Not enough money for this purchase."), Color(1, 0.5, 0.4))
 		return false
 	spend(cost, "alevins")
 	var info: Dictionary = SPECIES[sp]
 	pond.add_fish(sp, n, info.adult_len if adult else info.fry_len)
 	report.stocked[sp] = report.stocked.get(sp, 0) + n
 	_sync_stock()
-	notify.emit("%d %s %s lâché(s) dans l'étang (%d €)." % [n, info.name.to_lower(),
-		"adultes" if adult else "alevins", cost], Color(0.7, 0.9, 1))
+	notify.emit(tr("%d %s (%s) released into the pond ($%d).") % [n, tr(info.name).to_lower(),
+		tr("adults") if adult else tr("fry"), cost], Color(0.7, 0.9, 1))
 	stats_changed.emit()
 	return true
 
@@ -373,7 +375,7 @@ func _check_unlocks() -> void:
 	for u in UNLOCKS:
 		if rep >= u.stars and not unlocked_keys.has(u.key):
 			unlocked_keys[u.key] = day
-			notify.emit("Débloqué (%.1f étoiles) : %s" % [u.stars, u.text], Color(1, 0.9, 0.4))
+			notify.emit(tr("Unlocked (%.1f stars): %s") % [u.stars, tr(u.text)], Color(1, 0.9, 0.4))
 			unlocked.emit(u.key)
 
 
@@ -453,10 +455,10 @@ func end_day() -> void:
 	history.append(report)
 	if day % DAYS_PER_MONTH == 0:
 		report.month_summary = summarize(history.slice(-DAYS_PER_MONTH))
-		report.month_summary.title = "Bilan du mois : %s, an %d" % [MONTH_NAMES[month_index()], year()]
+		report.month_summary.title = tr("Month report: %s, year %d") % [tr(MONTH_NAMES[month_index()]), year()]
 	if day % (DAYS_PER_MONTH * MONTHS_PER_YEAR) == 0:
 		report.year_summary = summarize(history.slice(-DAYS_PER_MONTH * MONTHS_PER_YEAR))
-		report.year_summary.title = "Bilan de la saison de pêche %d" % year()
+		report.year_summary.title = tr("Fishing season report %d") % year()
 	day_ended.emit(report)
 
 
@@ -520,7 +522,7 @@ func _simulate_ecology() -> void:
 		change += 4.0
 	if night.load > 1.2:
 		change -= (night.load - 1.2) * 10.0
-		events.append("Trop de poissons pour la nourriture disponible : l'eau se dégrade.")
+		events.append(tr("Too many fish for the available food: the water is getting worse."))
 	# Les carpes fouillent la vase et troublent l'eau
 	var carp_kg := 0.0
 	for f in pond.fish.carpe:
@@ -528,12 +530,12 @@ func _simulate_ecology() -> void:
 	change -= clampf(carp_kg / maxf(water_units(), 1.0) - 2.0, 0.0, 3.0)
 	health = clampf(health + change, 0.0, 100.0)
 	if health < 30.0:
-		events.append("Eau en mauvais état : des poissons sont morts.")
+		events.append(tr("Water in bad shape: some fish died."))
 	var month := month_index(next_day)
 	if month == 5 and first and pond.count("truite") > 0:
-		events.append("L'été arrive : les truites souffrent de l'eau chaude.")
+		events.append(tr("Summer is coming: the trout suffer in the warm water."))
 
 	if money < 0 and loan_days_left == 0:
-		events.append("Trésorerie négative : la banque propose un emprunt (menu Gestion > Finances).")
+		events.append(tr("Negative balance: the bank offers a loan (Management > Finances)."))
 	report.events = events
 	stats_changed.emit()

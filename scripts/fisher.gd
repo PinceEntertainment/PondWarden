@@ -19,22 +19,22 @@ const Pond := preload("res://scripts/pond.gd")
 ##  target  : attirance de chaque espèce pour cette technique (appâts, leurres) ;
 ##            sert aussi de plaisir : un carpiste se moque des gardons
 const PROFILES := {
-	"coup": {"label": "au coup", "weights": [0.45, 0.2, 0.15, 0.2], "expect": 5.0,
+	"coup": {"who": "Float angler", "a_who": "a float angler", "how": "float fishing", "weights": [0.45, 0.2, 0.15, 0.2], "expect": 5.0,
 		"target": {"gardon": 1.2, "rotengle": 1.1, "ablette": 1.3, "breme": 0.9, "carassin": 1.0,
 			"tanche": 0.8, "carpe": 0.4, "esturgeon": 0.1, "truite": 0.8, "perche": 0.6, "brochet": 0.05,
 			"sandre": 0.05, "blackbass": 0.1, "silure": 0.02, "anguille": 0.4},
 		"budget": [10, 22], "kill_pref": 0.45},
-	"feeder": {"label": "au feeder", "weights": [0.4, 0.2, 0.25, 0.15], "expect": 6.0,
+	"feeder": {"who": "Feeder angler", "a_who": "a feeder angler", "how": "feeder fishing", "weights": [0.4, 0.2, 0.25, 0.15], "expect": 6.0,
 		"target": {"gardon": 0.8, "rotengle": 0.7, "ablette": 0.4, "breme": 1.4, "carassin": 1.0,
 			"tanche": 1.2, "carpe": 0.9, "esturgeon": 0.5, "truite": 0.4, "perche": 0.3, "brochet": 0.02,
 			"sandre": 0.05, "blackbass": 0.05, "silure": 0.1, "anguille": 0.5},
 		"budget": [12, 25], "kill_pref": 0.35},
-	"carpe": {"label": "à la carpe", "weights": [0.5, 0.2, 0.2, 0.1], "expect": 6.0,
+	"carpe": {"who": "Carp angler", "a_who": "a carp angler", "how": "carp fishing", "weights": [0.5, 0.2, 0.2, 0.1], "expect": 6.0,
 		"target": {"gardon": 0.05, "rotengle": 0.05, "ablette": 0.0, "breme": 0.2, "carassin": 0.2,
 			"tanche": 0.4, "carpe": 2.5, "esturgeon": 1.5, "truite": 0.0, "perche": 0.0, "brochet": 0.0,
 			"sandre": 0.0, "blackbass": 0.0, "silure": 0.4, "anguille": 0.2},
 		"budget": [15, 35], "kill_pref": 0.1},
-	"leurre": {"label": "au leurre", "weights": [0.5, 0.25, 0.05, 0.2], "expect": 6.0,
+	"leurre": {"who": "Lure angler", "a_who": "a lure angler", "how": "lure fishing", "weights": [0.5, 0.25, 0.05, 0.2], "expect": 6.0,
 		"target": {"gardon": 0.02, "rotengle": 0.02, "ablette": 0.02, "breme": 0.0, "carassin": 0.0,
 			"tanche": 0.0, "carpe": 0.0, "esturgeon": 0.0, "truite": 1.0, "perche": 1.8, "brochet": 2.2,
 			"sandre": 1.8, "blackbass": 2.2, "silure": 1.0, "anguille": 0.0},
@@ -42,37 +42,37 @@ const PROFILES := {
 }
 
 const COMMENTS := {
-	"catch_low": ["Pas une touche de la journée...", "Le poisson ne mord pas ici.", "Bredouille, encore."],
-	"catch_mid": ["Quelques poissons, sans plus.", "Ça mordait mollement.", "Pas grand-chose au bout de la ligne."],
-	"catch_high": ["Belles prises, je reviendrai !", "Ça mordait bien aujourd'hui.", "Quelle journée de pêche !"],
-	"clean_low": ["L'eau sent mauvais...", "Des déchets partout sur les berges.", "L'étang est mal entretenu."],
-	"clean_high": ["Étang très propre, bravo.", "Une eau superbe."],
-	"comfort_low": ["Il manque une buvette.", "Pas un banc pour se reposer...", "Rien pour acheter des appâts."],
-	"comfort_high": ["Bien installé, rien ne manque.", "Super équipements !"],
-	"price_low": ["Trop cher pour ce que c'est.", "La licence coûte un bras !"],
-	"price_high": ["Prix très correct.", "Licence pas chère, top."],
-	"queue": ["Personne à l'accueil, j'ai attendu..."],
-	"legend": ["J'ai sorti un monstre, inoubliable !", "Le poisson de ma vie, ici !"],
-	"big": ["Un très beau poisson aujourd'hui !"],
+	"catch_low": ["Not a single bite all day...", "The fish don't bite here.", "Skunked again."],
+	"catch_mid": ["A few fish, nothing more.", "Slow bites today.", "Not much on the line."],
+	"catch_high": ["Great catches, I'll be back!", "They were biting well today.", "What a fishing day!"],
+	"clean_low": ["The water smells bad...", "Litter all over the banks.", "The pond is poorly kept."],
+	"clean_high": ["Very clean pond, well done.", "Beautiful water."],
+	"comfort_low": ["It needs a snack bar.", "Not a single bench to rest on...", "Nowhere to buy bait."],
+	"comfort_high": ["Comfy spot, nothing missing.", "Great facilities!"],
+	"price_low": ["Too expensive for what it is.", "The license costs an arm and a leg!"],
+	"price_high": ["Very fair price.", "Cheap license, great."],
+	"queue": ["Nobody at reception, I had to wait..."],
+	"legend": ["I landed a monster, unforgettable!", "The fish of my life, right here!"],
+	"big": ["A really nice fish today!"],
 }
 
 ## Petites phrases pendant la pêche, affichées dans une bulle.
 const THOUGHTS := {
-	"catch_small": ["Trop petit, à l'eau !", "Tout mignon...", "Ça compte quand même."],
-	"catch_ok": ["Belle prise !", "Ça mord !", "Et hop !", "Bien joué, moi."],
-	"catch_big": ["Superbe %s !", "Wow, regardez ça !", "Énorme !"],
-	"catch_legend": ["UN MONSTRE !!", "Incroyable !!", "Le poisson de ma vie !"],
-	"record": ["Record de l'étang !"],
-	"nothing": ["Ça ne mord pas...", "Toujours rien.", "Ils dorment ou quoi ?", "Allez, mords..."],
-	"dirty": ["L'eau sent pas bon...", "C'est sale ici.", "Beurk, un sac plastique."],
-	"thirsty": ["J'ai soif...", "Une buvette, ce serait bien."],
-	"drink": ["Bonne petite boisson !", "Un café au bord de l'eau..."],
-	"crowded": ["Un peu serré ici.", "Il y a du monde aujourd'hui."],
-	"no_bench": ["J'ai mal au dos...", "Pas un banc ?"],
-	"expensive": ["Chère, la licence...", "J'espère que ça vaut le prix."],
-	"happy": ["Quel calme...", "Belle journée !", "J'adore cet endroit.", "Ah, la pêche..."],
-	"waited": ["Personne à l'accueil tout à l'heure..."],
-	"bored": ["Bon, j'y vais bientôt.", "Encore un peu..."],
+	"catch_small": ["Too small, back you go!", "So tiny...", "Still counts."],
+	"catch_ok": ["Nice catch!", "Fish on!", "There we go!", "Nice one, me."],
+	"catch_big": ["Superb %s!", "Wow, look at that!", "Huge!"],
+	"catch_legend": ["A MONSTER!!", "Unbelievable!!", "The fish of my life!"],
+	"record": ["Pond record!"],
+	"nothing": ["No bites...", "Still nothing.", "Are they asleep or what?", "Come on, bite..."],
+	"dirty": ["The water stinks...", "It's dirty here.", "Yuck, a plastic bag."],
+	"thirsty": ["I'm thirsty...", "A snack bar would be nice."],
+	"drink": ["Nice little drink!", "Coffee by the water..."],
+	"crowded": ["A bit crowded here.", "Busy day today."],
+	"no_bench": ["My back hurts...", "Not one bench?"],
+	"expensive": ["Pricey license...", "Hope it's worth the price."],
+	"happy": ["So peaceful...", "Lovely day!", "I love this place.", "Ah, fishing..."],
+	"waited": ["Nobody at reception earlier..."],
+	"bored": ["Right, leaving soon.", "Just a little longer..."],
 }
 
 var main: Node2D
@@ -134,7 +134,7 @@ func start() -> void:
 	else:
 		_go_to(main.accueil_door)
 	if display_name != "":
-		main.float_text(position + Vector2(0, -8), display_name + " arrive", Color(1, 0.85, 0.6))
+		main.float_text(position + Vector2(0, -8), display_name + tr(" arrives"), Color(1, 0.85, 0.6))
 	thought_timer = randf_range(0.8, 2.0)
 	_make_bubble()
 
@@ -180,7 +180,7 @@ func say(text: String, mood := -1.0) -> void:
 
 
 func _thought(key: String, fill := "") -> String:
-	var t: String = THOUGHTS[key].pick_random()
+	var t: String = tr(THOUGHTS[key].pick_random())
 	return t % fill if t.contains("%s") else t
 
 
@@ -237,7 +237,7 @@ func _at_desk() -> bool:
 		if randf() < 0.3:
 			Game.report.lost += 1
 			Game.report.lost_queue += 1
-			main.float_text(position, "Personne à l'accueil !", Color(1, 0.6, 0.5))
+			main.float_text(position, tr("Nobody at reception!"), Color(1, 0.6, 0.5))
 			return false
 		waited = true
 	var prof: Dictionary = PROFILES[look.technique]
@@ -250,13 +250,13 @@ func _at_desk() -> bool:
 	else:
 		Game.report.lost += 1
 		Game.report.lost_price += 1
-		main.float_text(position, "Trop cher !", Color(1, 0.6, 0.5))
+		main.float_text(position, tr("Too expensive!"), Color(1, 0.6, 0.5))
 		return false
 	price_paid = Game.prices[license]
 	Game.earn(price_paid, "licence_" + license)
 	Game.report.licenses[license] += 1
 	Game.report.clients += 1
-	main.float_text(position, "+%d €" % price_paid, Color(1, 0.9, 0.4))
+	main.float_text(position, tr("+$%d") % price_paid, Color(1, 0.9, 0.4))
 	# La boutique d'appâts est juste à côté de l'accueil
 	if Game.has_boutique and randf() < clampf(0.65 - (Game.prices.boutique - 5) * 0.08, 0.0, 0.9):
 		Game.earn(Game.prices.boutique, "boutique")
@@ -367,18 +367,18 @@ func _on_catch(c: Dictionary) -> void:
 	var kept := _decide_keep(sp, l)
 	if kept:
 		kept_count += 1
-	var who: String = display_name if display_name != "" else "un pêcheur " + PROFILES[look.technique].label
+	var who: String = display_name if display_name != "" else tr(PROFILES[look.technique].a_who)
 	var res: Dictionary = Game.register_catch(c, kept, who)
 	if poacher and kept:
 		Game.report.poached += 1
 	catch_log.append({"sp": sp, "l": l, "g": g, "kept": kept, "legend": legend, "record": res.record,
 		"hour": Game.hour})
 	bite_flash = 1.5
-	var name_l: String = info.name.to_lower()
-	var txt := "%s %d cm, %s%s" % [info.name, int(round(l)), Pond.weight_text(g), " (gardé)" if kept else ""]
+	var name_l: String = tr(info.name).to_lower()
+	var txt := tr("%s %d cm, %s%s") % [tr(info.name), int(round(l)), Pond.weight_text(g), tr(" (kept)") if kept else ""]
 	if legend:
-		main.float_text(position + Vector2(0, -6), "LÉGENDAIRE ! " + txt, Color(1, 0.8, 0.2))
-		Game.notify.emit("Prise légendaire : %s de %d cm (%s) par %s !" % [name_l, int(round(l)),
+		main.float_text(position + Vector2(0, -6), tr("LEGENDARY! ") + txt, Color(1, 0.8, 0.2))
+		Game.notify.emit(tr("Legendary catch: %s of %d cm (%s) by %s!") % [name_l, int(round(l)),
 			Pond.weight_text(g), who], Color(1, 0.85, 0.3))
 		say(_thought("catch_legend", name_l), 1.0)
 		return
@@ -433,10 +433,10 @@ func inspect() -> int:
 	if total > 0:
 		var names := []
 		for k in kinds:
-			names.append(Game.FINE_NAMES[k])
-		main.float_text(position + Vector2(0, -12), "Amende +%d € (%s)" % [total, ", ".join(names)],
+			names.append(tr(Game.FINE_NAMES[k]))
+		main.float_text(position + Vector2(0, -12), tr("Fine +$%d (%s)") % [total, ", ".join(names)],
 			Color(1, 0.75, 0.3))
-		Game.notify.emit("Amende : %s, +%d €" % [", ".join(names), total], Color(1, 0.85, 0.5))
+		Game.notify.emit(tr("Fine: %s, +$%d") % [", ".join(names), total], Color(1, 0.85, 0.5))
 		reviewed = true          # un tricheur pris ne laisse pas d'avis
 		leave()
 	return total
@@ -492,12 +492,12 @@ func current_mood() -> float:
 
 func _pick_comment(sat: Dictionary) -> String:
 	if waited and randf() < 0.5:
-		return COMMENTS.queue.pick_random()
+		return tr(COMMENTS.queue.pick_random())
 	for c in catch_log:
 		if c.legend:
-			return COMMENTS.legend.pick_random()
+			return tr(COMMENTS.legend.pick_random())
 	if biggest_ratio >= 2.0 and sat.total > 0.55:
-		return COMMENTS.big.pick_random()
+		return tr(COMMENTS.big.pick_random())
 	var keys := ["catch", "clean", "comfort", "price"]
 	var w: Array = PROFILES[look.technique].weights
 	if sat.total < 0.6:
@@ -510,8 +510,8 @@ func _pick_comment(sat: Dictionary) -> String:
 				worst_score = score
 				worst = keys[i]
 		if worst == "catch" and catches > 0:
-			return COMMENTS.catch_mid.pick_random()
-		return COMMENTS[worst + "_low"].pick_random()
+			return tr(COMMENTS.catch_mid.pick_random())
+		return tr(COMMENTS[worst + "_low"].pick_random())
 	var best := "catch"
 	var best_score := -99.0
 	for i in 4:
@@ -519,7 +519,7 @@ func _pick_comment(sat: Dictionary) -> String:
 		if score > best_score:
 			best_score = score
 			best = keys[i]
-	return COMMENTS[best + "_high"].pick_random()
+	return tr(COMMENTS[best + "_high"].pick_random())
 
 
 ## Avis de 1 à 5 étoiles, avec un commentaire court.
@@ -530,29 +530,29 @@ func _give_review() -> void:
 	var sat := satisfaction()
 	var stars := clampf(1.0 + 4.0 * sat.total, 1.0, 5.0)
 	var comment := _pick_comment(sat)
-	var who: String = display_name if display_name != "" else "Pêcheur " + PROFILES[look.technique].label
+	var who: String = display_name if display_name != "" else tr(PROFILES[look.technique].who)
 	Game.add_review({"name": who, "stars": stars, "comment": comment, "technique": look.technique,
 		"license": license, "catches": catches, "details": sat, "regular": regular_id})
-	main.float_text(position + Vector2(-10, -10), "%.1f/5 « %s »" % [stars, comment],
+	main.float_text(position + Vector2(-10, -10), tr("%.1f/5 “%s”") % [stars, comment],
 		Color(1, 0.9, 0.5) if stars >= 2.5 else Color(1, 0.6, 0.5))
 
 
 ## Description courte pour l'outil Observer.
 func describe() -> String:
-	var who: String = ("%s (%s)" % [display_name, Look.regulars()[regular_id].role]) if regular_id != "" else "Un pêcheur"
-	return "%s pêche %s, %s : %d prise(s). Clique pour voir sa fiche." % [who, PROFILES[look.technique].label,
+	var who: String = ("%s (%s)" % [display_name, Look.regulars()[regular_id].role]) if regular_id != "" else tr("An angler")
+	return tr("%s, %s, %s: %d catch(es). Click to see their card.") % [who, tr(PROFILES[look.technique].how),
 		license_text(), catches]
 
 
 func license_text() -> String:
-	return {"nokill": "licence no kill", "kill": "licence kill", "none": "sans licence !",
-		"": "pas encore de licence"}[license]
+	return {"nokill": tr("no-kill license"), "kill": tr("kill license"), "none": tr("no license!"),
+		"": tr("no license yet")}[license]
 
 
 func who_text() -> String:
 	if regular_id != "":
 		return "%s (%s)" % [display_name, Look.regulars()[regular_id].role]
-	return "Pêcheur " + PROFILES[look.technique].label
+	return tr(PROFILES[look.technique].who)
 
 
 func _draw() -> void:

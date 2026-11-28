@@ -26,72 +26,72 @@ extends RefCounted
 ##  pred      : carnassier ; prey_ratio = taille maximale des proies par rapport à la sienne
 ##  cold      : préfère l'eau froide (souffre l'été, ne grandit pas au chaud)
 const SPECIES := {
-	"gardon": {"name": "Gardon", "group": "blanc", "linf": 30.0, "k": 0.25, "cond": 1.2, "mature": 12.0,
+	"gardon": {"name": "Roach", "group": "blanc", "linf": 30.0, "k": 0.25, "cond": 1.2, "mature": 12.0,
 		"spawn": 4, "fecundity": 10.0, "min_len": 10.0, "legal": 0.0, "mort": 0.25, "catch": 1.0, "value": 1.0,
 		"fry_len": 6.0, "fry_price": 0.3, "adult_len": 18.0, "adult_price": 1.2,
-		"desc": "Le poisson blanc de base. Se reproduit vite et nourrit les carnassiers."},
-	"rotengle": {"name": "Rotengle", "group": "blanc", "linf": 30.0, "k": 0.25, "cond": 1.3, "mature": 12.0,
+		"desc": "The basic coarse fish. Breeds fast and feeds the predators."},
+	"rotengle": {"name": "Rudd", "group": "blanc", "linf": 30.0, "k": 0.25, "cond": 1.3, "mature": 12.0,
 		"spawn": 4, "fecundity": 8.0, "min_len": 10.0, "legal": 0.0, "mort": 0.25, "catch": 0.9, "value": 1.0,
 		"fry_len": 6.0, "fry_price": 0.3, "adult_len": 18.0, "adult_price": 1.2,
-		"desc": "Cousin du gardon, aime les herbiers. Fourrage pour les carnassiers."},
-	"ablette": {"name": "Ablette", "group": "blanc", "linf": 18.0, "k": 0.4, "cond": 0.8, "mature": 9.0,
+		"desc": "Cousin of the roach, loves weed beds. Food for the predators."},
+	"ablette": {"name": "Bleak", "group": "blanc", "linf": 18.0, "k": 0.4, "cond": 0.8, "mature": 9.0,
 		"spawn": 4, "fecundity": 12.0, "min_len": 8.0, "legal": 0.0, "mort": 0.4, "catch": 1.2, "value": 0.6,
 		"fry_len": 4.0, "fry_price": 0.2, "adult_len": 12.0, "adult_price": 0.6,
-		"desc": "Petite et nerveuse, mord tout le temps. Proie favorite des perches."},
-	"breme": {"name": "Brème", "group": "blanc", "linf": 60.0, "k": 0.15, "cond": 1.4, "mature": 25.0,
+		"desc": "Small and lively, bites all the time. The perch's favourite prey."},
+	"breme": {"name": "Bream", "group": "blanc", "linf": 60.0, "k": 0.15, "cond": 1.4, "mature": 25.0,
 		"spawn": 4, "fecundity": 6.0, "min_len": 15.0, "legal": 0.0, "mort": 0.15, "catch": 0.8, "value": 2.0,
 		"fry_len": 8.0, "fry_price": 0.6, "adult_len": 35.0, "adult_price": 5.0,
-		"desc": "Se pêche en banc au feeder. Grossit lentement."},
-	"carassin": {"name": "Carassin", "group": "blanc", "linf": 35.0, "k": 0.22, "cond": 1.8, "mature": 14.0,
+		"desc": "Caught in shoals on the feeder. Grows slowly."},
+	"carassin": {"name": "Crucian carp", "group": "blanc", "linf": 35.0, "k": 0.22, "cond": 1.8, "mature": 14.0,
 		"spawn": 4, "fecundity": 7.0, "min_len": 10.0, "legal": 0.0, "mort": 0.22, "catch": 0.9, "value": 1.2,
 		"fry_len": 6.0, "fry_price": 0.4, "adult_len": 20.0, "adult_price": 2.0,
-		"desc": "Très résistant, supporte une eau médiocre."},
-	"tanche": {"name": "Tanche", "group": "fond", "linf": 55.0, "k": 0.15, "cond": 1.5, "mature": 25.0,
+		"desc": "Very hardy, copes with poor water."},
+	"tanche": {"name": "Tench", "group": "fond", "linf": 55.0, "k": 0.15, "cond": 1.5, "mature": 25.0,
 		"spawn": 5, "fecundity": 5.0, "min_len": 15.0, "legal": 0.0, "mort": 0.15, "catch": 0.7, "value": 2.5,
 		"fry_len": 8.0, "fry_price": 1.0, "adult_len": 35.0, "adult_price": 7.0,
-		"desc": "Poisson de fond discret, très apprécié des pêcheurs au coup."},
-	"carpe": {"name": "Carpe", "group": "fond", "linf": 85.0, "k": 0.18, "cond": 1.6, "mature": 40.0,
+		"desc": "Shy bottom feeder, loved by float anglers."},
+	"carpe": {"name": "Carp", "group": "fond", "linf": 85.0, "k": 0.18, "cond": 1.6, "mature": 40.0,
 		"spawn": 4, "fecundity": 4.0, "min_len": 20.0, "legal": 0.0, "mort": 0.12, "catch": 0.55, "value": 5.0,
 		"fry_len": 12.0, "fry_price": 2.5, "adult_len": 50.0, "adult_price": 18.0,
-		"desc": "La reine des étangs. Les carpistes viennent pour elle. Peut vivre très vieille, mais se reproduit mal en étang : il faut en remettre."},
-	"esturgeon": {"name": "Esturgeon", "group": "fond", "linf": 120.0, "k": 0.12, "cond": 0.5, "mature": 0.0,
+		"desc": "Queen of the pond. Carp anglers come for her. Lives very long but breeds poorly in ponds: you need to restock."},
+	"esturgeon": {"name": "Sturgeon", "group": "fond", "linf": 120.0, "k": 0.12, "cond": 0.5, "mature": 0.0,
 		"spawn": 0, "fecundity": 0.0, "min_len": 40.0, "legal": 0.0, "mort": 0.05, "catch": 0.4, "value": 7.0,
 		"fry_len": 25.0, "fry_price": 8.0, "adult_len": 70.0, "adult_price": 45.0,
-		"desc": "Spectaculaire au bout de la ligne. Ne se reproduit pas en étang."},
-	"truite": {"name": "Truite arc-en-ciel", "group": "special", "linf": 60.0, "k": 0.35, "cond": 1.1,
+		"desc": "Spectacular on the line. Does not breed in ponds."},
+	"truite": {"name": "Rainbow trout", "group": "special", "linf": 60.0, "k": 0.35, "cond": 1.1,
 		"mature": 0.0, "spawn": 0, "fecundity": 0.0, "min_len": 20.0, "legal": 0.0, "mort": 0.3, "catch": 1.3,
 		"value": 2.5, "fry_len": 12.0, "fry_price": 0.8, "adult_len": 30.0, "adult_price": 4.0, "cold": true,
-		"desc": "Mord facilement, idéale pour la licence kill. Meurt l'été quand l'eau chauffe."},
-	"perche": {"name": "Perche", "group": "carnassier", "linf": 40.0, "k": 0.22, "cond": 1.3, "mature": 14.0,
+		"desc": "Bites easily, perfect for the kill license. Dies in summer when the water warms up."},
+	"perche": {"name": "Perch", "group": "carnassier", "linf": 40.0, "k": 0.22, "cond": 1.3, "mature": 14.0,
 		"spawn": 3, "fecundity": 5.0, "min_len": 12.0, "legal": 0.0, "mort": 0.22, "catch": 1.2, "value": 2.0,
 		"fry_len": 6.0, "fry_price": 0.6, "adult_len": 22.0, "adult_price": 3.0, "pred": true, "prey_ratio": 0.35,
-		"desc": "Petit carnassier vorace, chasse en bande les petits poissons blancs."},
-	"brochet": {"name": "Brochet", "group": "carnassier", "linf": 100.0, "k": 0.2, "cond": 0.75, "mature": 45.0,
+		"desc": "Small greedy predator, hunts small fish in packs."},
+	"brochet": {"name": "Pike", "group": "carnassier", "linf": 100.0, "k": 0.2, "cond": 0.75, "mature": 45.0,
 		"spawn": 2, "fecundity": 2.0, "min_len": 30.0, "legal": 60.0, "mort": 0.15, "catch": 0.6, "value": 5.0,
 		"fry_len": 15.0, "fry_price": 3.0, "adult_len": 60.0, "adult_price": 25.0, "pred": true, "prey_ratio": 0.4,
-		"desc": "Le grand chasseur. Régule les poissons blancs. Se reproduit peu en étang. Taille légale : 60 cm."},
-	"sandre": {"name": "Sandre", "group": "carnassier", "linf": 80.0, "k": 0.2, "cond": 0.85, "mature": 40.0,
+		"desc": "The great hunter. Keeps coarse fish in check. Breeds little in ponds. Legal size: 60 cm."},
+	"sandre": {"name": "Zander", "group": "carnassier", "linf": 80.0, "k": 0.2, "cond": 0.85, "mature": 40.0,
 		"spawn": 3, "fecundity": 2.5, "min_len": 25.0, "legal": 50.0, "mort": 0.15, "catch": 0.55, "value": 4.5,
 		"fry_len": 12.0, "fry_price": 3.0, "adult_len": 50.0, "adult_price": 22.0, "pred": true, "prey_ratio": 0.3,
-		"desc": "Chasse au crépuscule, très bon à manger. Taille légale : 50 cm."},
-	"blackbass": {"name": "Black-bass", "group": "carnassier", "linf": 55.0, "k": 0.2, "cond": 1.4, "mature": 25.0,
+		"desc": "Hunts at dusk, very good to eat. Legal size: 50 cm."},
+	"blackbass": {"name": "Black bass", "group": "carnassier", "linf": 55.0, "k": 0.2, "cond": 1.4, "mature": 25.0,
 		"spawn": 5, "fecundity": 2.0, "min_len": 18.0, "legal": 30.0, "mort": 0.2, "catch": 0.8, "value": 4.0,
 		"fry_len": 8.0, "fry_price": 2.0, "adult_len": 32.0, "adult_price": 15.0, "pred": true, "prey_ratio": 0.35,
-		"desc": "Combatif, adoré des pêcheurs au leurre. Taille légale : 30 cm."},
-	"silure": {"name": "Silure", "group": "carnassier", "linf": 200.0, "k": 0.1, "cond": 0.6, "mature": 80.0,
+		"desc": "A fighter, loved by lure anglers. Legal size: 30 cm."},
+	"silure": {"name": "Catfish", "group": "carnassier", "linf": 200.0, "k": 0.1, "cond": 0.6, "mature": 80.0,
 		"spawn": 5, "fecundity": 1.0, "min_len": 50.0, "legal": 0.0, "mort": 0.06, "catch": 0.3, "value": 8.0,
 		"fry_len": 20.0, "fry_price": 6.0, "adult_len": 100.0, "adult_price": 80.0, "pred": true, "prey_ratio": 0.5,
-		"desc": "Le géant. Attire les curieux, mais mange énormément de poissons."},
-	"anguille": {"name": "Anguille", "group": "special", "linf": 90.0, "k": 0.08, "cond": 0.18, "mature": 0.0,
+		"desc": "The giant. Draws a crowd but eats a huge amount of fish."},
+	"anguille": {"name": "Eel", "group": "special", "linf": 90.0, "k": 0.08, "cond": 0.18, "mature": 0.0,
 		"spawn": 0, "fecundity": 0.0, "min_len": 30.0, "legal": 0.0, "mort": 0.04, "catch": 0.5, "value": 3.0,
 		"fry_len": 0.0, "fry_price": 0.0, "adult_len": 60.0, "adult_price": 0.0, "pred": true, "prey_ratio": 0.2,
 		"protected": true,
-		"desc": "Espèce protégée : remise à l'eau obligatoire. Ne s'achète pas et ne se reproduit pas ici."},
+		"desc": "Protected species: must be released. Cannot be bought and does not breed here."},
 }
 const ORDER := ["gardon", "rotengle", "ablette", "breme", "carassin", "tanche", "carpe", "esturgeon",
 	"truite", "perche", "brochet", "sandre", "blackbass", "silure", "anguille"]
-const GROUP_NAMES := {"blanc": "Poissons blancs", "fond": "Poissons de fond", "special": "Particuliers",
-	"carnassier": "Carnassiers"}
+const GROUP_NAMES := {"blanc": "Coarse fish", "fond": "Bottom feeders", "special": "Special",
+	"carnassier": "Predators"}
 
 ## Croissance accélérée par rapport à la réalité, pour qu'on la voie en jeu.
 const GROWTH_BOOST := 3.0
@@ -131,7 +131,8 @@ static func weight_g(sp: String, l: float) -> float:
 static func weight_text(g: float) -> String:
 	if g < 1000.0:
 		return "%d g" % int(round(g))
-	return ("%.1f kg" % (g / 1000.0)).replace(".", ",")
+	var t := "%.1f kg" % (g / 1000.0)
+	return t.replace(".", ",") if TranslationServer.get_locale().begins_with("fr") else t
 
 
 static func is_legend(sp: String, l: float) -> bool:
@@ -347,7 +348,7 @@ func simulate_night(month: int, first_day_of_month: bool, units: float, health: 
 					adults += 1
 			if adults < 2:
 				if fish[sp].size() > 0 and adults < 2:
-					out.events.append("%s : pas assez d'adultes pour se reproduire." % info.name)
+					out.events.append(tr("%s: not enough adults to breed.") % tr(info.name))
 				continue
 			var young := int(adults * info.fecundity * cover_factor * room * water * randf_range(0.7, 1.3))
 			young = mini(young, MAX_PER_SPECIES - fish[sp].size())
@@ -356,14 +357,14 @@ func simulate_night(month: int, first_day_of_month: bool, units: float, health: 
 				for k in young:
 					arr.append(_new_fish(sp, randf_range(2.5, 4.5)))
 				out.born[sp] = young
-				out.events.append("Frai des %ss : %d jeunes ont survécu." % [info.name.to_lower(), young])
+				out.events.append(tr("Spawning (%s): %d young survived.") % [tr(info.name).to_lower(), young])
 			elif room <= 0.0:
-				out.events.append("%s : l'étang est trop chargé, aucun jeune n'a survécu." % info.name)
+				out.events.append(tr("%s: the pond is overcrowded, no young survived.") % tr(info.name))
 
 	if out.load > 1.2:
-		out.events.append("Les poissons manquent de nourriture : ils grandissent mal.")
+		out.events.append(tr("The fish are short of food: they grow poorly."))
 	for sp in preds_hungry:
-		out.events.append("Les %ss manquent de poissons à chasser." % SPECIES[sp].name.to_lower())
+		out.events.append(tr("Not enough fish to hunt for the %s.") % tr(SPECIES[sp].name).to_lower())
 	recount_all()
 	return out
 

@@ -20,11 +20,19 @@ Toi, tu fixes le prix, tu construis des pontons, tu rempoissonnes et tu surveill
    Si Godot propose de convertir le projet vers une version plus récente, accepte.
 4. **Lance la partie** avec la touche **F5** (ou le bouton ▶ en haut à droite de l'éditeur).
 
+## Langue et monnaie
+
+Le jeu est en **anglais** par défaut, avec une traduction **française**. Le bouton **FR / EN** en haut à droite
+change de langue à tout moment, sans perdre la partie, et le choix est gardé pour la prochaine fois.
+La monnaie est le **dollar** ($15 en anglais, 15 $ en français). Les tailles restent en cm et en kg.
+
+Pour corriger une traduction : `scripts/i18n.gd` contient tous les textes, anglais à gauche, français à droite.
+
 ## Comment jouer
 
 - **Barre du bas** : choisis un outil (survole une icône pour voir son nom et son prix), puis clique sur la carte.
   La case survolée devient verte si c'est possible, rouge sinon (la raison s'affiche au-dessus de la barre).
-  - *Creuser* / *Remblayer* : 1 € la case, on peut **glisser la souris** pour en faire plusieurs.
+  - *Creuser* / *Remblayer* : 1 $ la case, on peut **glisser la souris** pour en faire plusieurs.
   - *Ponton* : un poste de pêche sur la berge. **Un pêcheur par ponton** : pas de ponton libre = client perdu.
   - *Plantes* et *Aérateur* : améliorent la santé de l'eau chaque nuit.
   - *Banc*, *Poubelle* : confort et moins de déchets. *Boutique d'appâts*, *Buvette* : commerces qui rapportent.
@@ -53,7 +61,7 @@ Toi, tu fixes le prix, tu construis des pontons, tu rempoissonnes et tu surveill
   Pendant la pêche, les pêcheurs disent ce qu'ils pensent dans une petite bulle.
 - **Les pêcheurs** ont chacun une tenue tirée au hasard et une technique (coup, feeder, carpe, leurre) qui change
   leurs attentes. Certains trichent : sans licence, poisson gardé en no kill, quota dépassé, anguille gardée.
-  Seul le **garde-pêche** les attrape et encaisse les amendes (50 à 150 €). Brochet, sandre et black-bass ont une
+  Seul le **garde-pêche** les attrape et encaisse les amendes (50 à 150 $). Brochet, sandre et black-bass ont une
   taille légale : en dessous, il faut relâcher.
 - **Les habitués** ont toujours la même tenue : Papi Marcel (le matin), Kévin le carpiste (le soir, gros parapluie),
   Léo l'apprenti, Sophie la compétitrice (débloquée à 4 étoiles) et le braconnier (bonnet noir, ne paie jamais).
@@ -88,6 +96,7 @@ pêcheur et leurs commentaires sont en haut de `scripts/fisher.gd`, les horaires
 | `scripts/guard.gd` | Le garde-pêche : rondes, contrôles et amendes |
 | `scripts/water_life.gd` | La vie de l'étang : remous, bulles, éclaboussures (les poissons ne sont jamais montrés) |
 | `scripts/build_layer.gd` | Dessin des arbres, de l'accueil et des constructions |
+| `scripts/i18n.gd` | Traduction française de tous les textes (le jeu est écrit en anglais) |
 | `scripts/hud.gd` | Interface : barres, panneau de gestion, bilan, aide |
 | `assets/sprites/` | Graphismes pixel art provisoires |
 | `tools/generate_sprites.py` | Script qui a généré ces graphismes (remplace-les librement par les tiens, mêmes noms et tailles) |

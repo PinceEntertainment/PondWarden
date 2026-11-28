@@ -40,32 +40,34 @@ var fisher_last := ""            # dernière fiche affichée (gardée quand le p
 var refresh_timer := 0.0
 
 const Pond := preload("res://scripts/pond.gd")
+const I18n := preload("res://scripts/i18n.gd")
+var show_help := true            # faux quand l'interface est reconstruite en cours de partie
 ## Onglets de la fenêtre de gestion
 enum TAB { PRIX, ALEVINS, ETANG, EMPLOYES, FINANCES, AVIS, OBJECTIFS }
 
 ## Outils de la barre du bas : identifiant, nom, description.
 const TOOLS := [
-	["observe", "Observer", "Regarder l'étang (clic droit ou Échap pour revenir ici)"],
-	["dig", "Creuser", "Agrandir l'étang depuis la berge (glisser pour creuser plusieurs cases)"],
-	["fill", "Remblayer", "Reboucher des cases d'eau (glisser pour en reboucher plusieurs)"],
-	["ponton", "Ponton", "Un poste de pêche pour un pêcheur, sur la berge"],
-	["plant", "Plantes", "Plantes aquatiques : améliorent la santé de l'eau chaque nuit"],
-	["aerator", "Aérateur", "Oxygène l'eau : gros bonus de santé chaque nuit"],
-	["bench", "Banc", "Confort : les pêcheurs proches sont plus satisfaits"],
-	["bin", "Poubelle", "Chaque poubelle réduit les déchets laissés par les pêcheurs (jusqu'à -60 %)"],
-	["boutique", "Boutique d'appâts", "Vend des appâts près de l'accueil (prix dans Gestion) et améliore le confort"],
-	["buvette", "Buvette", "Vend des boissons pendant la pêche (prix dans Gestion) et améliore le confort"],
-	["demolish", "Démolir", "Retire une construction (50 % remboursés)"],
+	["observe", "Look", "Look at the pond (right click or Esc to come back here)"],
+	["dig", "Dig", "Enlarge the pond from its bank (drag to dig several tiles)"],
+	["fill", "Fill", "Fill in water tiles (drag to fill several)"],
+	["ponton", "Pontoon", "A fishing spot for one angler, on the bank"],
+	["plant", "Plants", "Water plants: improve water health every night"],
+	["aerator", "Aerator", "Oxygenates the water: big health bonus every night"],
+	["bench", "Bench", "Comfort: nearby anglers are happier"],
+	["bin", "Bin", "Each bin reduces the litter anglers leave (up to -60%)"],
+	["boutique", "Bait shop", "Sells bait near reception (price in Management) and improves comfort"],
+	["buvette", "Snack bar", "Sells drinks while anglers fish (price in Management) and improves comfort"],
+	["demolish", "Demolish", "Removes a building (50% refunded)"],
 ]
 
 ## Noms affichés des postes de recettes et de dépenses.
 const CATEGORY_NAMES := {
-	"licence_nokill": "Licences no kill", "licence_kill": "Licences kill", "buvette": "Buvette",
-	"boutique": "Boutique d'appâts", "amendes": "Amendes", "demolition": "Démolitions remboursées",
-	"emprunt": "Emprunt bancaire",
-	"construction": "Constructions", "alevins": "Alevins", "salaire_garde": "Salaire garde-pêche",
-	"salaire_agent": "Salaire agent d'entretien", "salaire_accueil": "Salaire accueil",
-	"entretien": "Entretien courant", "remboursement": "Remboursement d'emprunt",
+	"licence_nokill": "No-kill licenses", "licence_kill": "Kill licenses", "buvette": "Snack bar",
+	"boutique": "Bait shop", "amendes": "Fines", "demolition": "Demolition refunds",
+	"emprunt": "Bank loan",
+	"construction": "Buildings", "alevins": "Fish stocking", "salaire_garde": "Warden wage",
+	"salaire_agent": "Groundskeeper wage", "salaire_accueil": "Reception wage",
+	"entretien": "Upkeep", "remboursement": "Loan repayment",
 }
 const GREEN := "#9be38f"
 const RED := "#f0a08a"
@@ -219,7 +221,7 @@ func _build_top_bar(root: Control) -> void:
 	health_bar.custom_minimum_size = Vector2(40, 8)
 	health_bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	health_bar.show_percentage = false
-	health_bar.tooltip_text = "Santé de l'étang"
+	health_bar.tooltip_text = tr("Pond health")
 	hb.add_child(health_bar)
 	health_label = _label()
 	health_label.custom_minimum_size.x = 28
@@ -228,13 +230,13 @@ func _build_top_bar(root: Control) -> void:
 	hb.add_child(_icon("star"))
 	rep_label = _label()
 	rep_label.custom_minimum_size.x = 30
-	rep_label.tooltip_text = "Note de l'étang : moyenne des avis des 30 derniers pêcheurs"
+	rep_label.tooltip_text = tr("Pond rating: average of the last 30 anglers' reviews")
 	rep_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	hb.add_child(rep_label)
 
 	hb.add_child(_icon("person"))
 	clients_label = _label()
-	clients_label.tooltip_text = "Pêcheurs présents / nombre de pontons"
+	clients_label.tooltip_text = tr("Anglers present / number of pontoons")
 	clients_label.mouse_filter = Control.MOUSE_FILTER_PASS
 	hb.add_child(clients_label)
 
@@ -245,6 +247,18 @@ func _build_top_bar(root: Control) -> void:
 	day_label = _label("", 9)
 	hb.add_child(day_label)
 
+	# Langue : un clic passe de l'anglais au français et inversement
+	var lang := Button.new()
+	lang.text = "FR" if I18n.language() == "en" else "EN"
+	lang.tooltip_text = tr("Language")
+	lang.focus_mode = Control.FOCUS_NONE
+	lang.add_theme_font_size_override("font_size", 9)
+	lang.custom_minimum_size = Vector2(22, 0)
+	lang.pressed.connect(func():
+		I18n.set_language("fr" if I18n.language() == "en" else "en")
+		main.rebuild_hud())
+	hb.add_child(lang)
+
 	for s in [[0, "II"], [1, "x1"], [2, "x2"], [4, "x4"]]:
 		var b := Button.new()
 		b.text = s[1]
@@ -252,7 +266,7 @@ func _build_top_bar(root: Control) -> void:
 		b.custom_minimum_size = Vector2(20, 0)
 		b.add_theme_font_size_override("font_size", 9)
 		b.focus_mode = Control.FOCUS_NONE
-		b.tooltip_text = "Pause (Espace)" if s[0] == 0 else "Vitesse %s (touche %d)" % [s[1], [0, 1, 2, 0, 3][s[0]]]
+		b.tooltip_text = tr("Pause (Space)") if s[0] == 0 else tr("Speed %s (key %d)") % [s[1], [0, 1, 2, 0, 3][s[0]]]
 		b.pressed.connect(func(): Game.set_speed(s[0]))
 		hb.add_child(b)
 		speed_buttons[s[0]] = b
@@ -291,25 +305,25 @@ func _build_toolbar(root: Control) -> void:
 		b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		b.pressed.connect(func(): main.set_tool(t[0]))
 		# Au survol, la barre d'aide décrit l'outil tout de suite (sans attendre l'infobulle)
-		b.mouse_entered.connect(func(): _hover_hint(_tool_label(t) + " : " + t[2]
+		b.mouse_entered.connect(func(): _hover_hint(_tool_label(t) + tr(": ") + tr(t[2])
 			+ (_lock_text(t[0]) if b.disabled else "")))
 		b.mouse_exited.connect(update_tool_hint)
 		hb.add_child(b)
 		tool_buttons[t[0]] = b
 	hb.add_child(VSeparator.new())
-	for m in [["manage", "Gestion", "Gestion de l'étang : prix, alevins, poissons, employés (touche G)", TAB.PRIX],
-			["fish", "", "Les poissons de l'étang : espèces, tailles, nourriture, records", TAB.ETANG],
-			["finance", "", "Finances et bilans", TAB.FINANCES],
-			["reviews", "", "Avis des pêcheurs", TAB.AVIS]]:
+	for m in [["manage", "Manage", "Pond management: prices, fish stocking, fish, staff (G key)", TAB.PRIX],
+			["fish", "", "The pond's fish: species, sizes, food, records", TAB.ETANG],
+			["finance", "", "Finances and reports", TAB.FINANCES],
+			["reviews", "", "Anglers' reviews", TAB.AVIS]]:
 		var mb := Button.new()
 		mb.icon = load("res://assets/sprites/icon_%s.png" % m[0])
-		mb.text = m[1]
+		mb.text = tr(m[1])
 		mb.add_theme_font_size_override("font_size", 9)
 		mb.focus_mode = Control.FOCUS_NONE
 		mb.custom_minimum_size = Vector2(24, 24)
-		mb.tooltip_text = m[2]
+		mb.tooltip_text = tr(m[2])
 		mb.pressed.connect(func(): open_manage(m[3]))
-		mb.mouse_entered.connect(func(): _hover_hint(m[2]))
+		mb.mouse_entered.connect(func(): _hover_hint(tr(m[2])))
 		mb.mouse_exited.connect(update_tool_hint)
 		hb.add_child(mb)
 
@@ -320,12 +334,12 @@ func _hover_hint(text: String) -> void:
 
 func _lock_text(key: String) -> String:
 	var info: Dictionary = Game.unlock_info(key)
-	return "" if info.is_empty() else " (débloqué à %.1f étoiles)" % info.stars
+	return "" if info.is_empty() else tr(" (unlocked at %.1f stars)") % info.stars
 
 
 func _tool_label(t: Array) -> String:
 	var cost: int = Game.COSTS.get(t[0], 0)
-	return t[1] if cost == 0 else "%s (%d €)" % [t[1], cost]
+	return tr(t[1]) if cost == 0 else tr("%s ($%d)") % [tr(t[1]), cost]
 
 
 ## Met à jour les infobulles et grise les outils pas encore débloqués.
@@ -335,9 +349,9 @@ func _refresh_tools() -> void:
 		var info: Dictionary = Game.unlock_info(t[0])
 		var locked := info.size() > 0 and not Game.is_unlocked(t[0])
 		b.disabled = locked
-		b.tooltip_text = _tool_label(t) + " : " + t[2]
+		b.tooltip_text = _tool_label(t) + tr(": ") + tr(t[2])
 		if locked:
-			b.tooltip_text += "\nDébloqué quand l'étang atteint %.1f étoiles." % info.stars
+			b.tooltip_text += tr("\nUnlocked when the pond reaches %.1f stars.") % info.stars
 
 
 func update_tool_hint() -> void:
@@ -348,7 +362,7 @@ func update_tool_hint() -> void:
 	var text := ""
 	for t in TOOLS:
 		if t[0] == main.tool:
-			text = _tool_label(t) + " : " + t[2]
+			text = _tool_label(t) + tr(": ") + tr(t[2])
 	if main.tool != "observe" and main.in_map(main.hover_cell):
 		var reason: String = main.check_tool(main.hover_cell)
 		if reason != "":
@@ -360,7 +374,7 @@ func update_tool_hint() -> void:
 
 func _describe_cell(c: Vector2i) -> String:
 	if main.in_accueil(c):
-		return "Accueil : les pêcheurs y achètent leur licence" + ("" if Game.staff.accueil else " (personne pour les servir !)")
+		return tr("Reception: anglers buy their license here") + ("" if Game.staff.accueil else tr(" (nobody to serve them!)"))
 	if main.occ.has(c):
 		var a: Vector2i = main.object_at(c)
 		match main.objects[a]:
@@ -368,28 +382,28 @@ func _describe_cell(c: Vector2i) -> String:
 				for f in main.fisher_root.get_children():
 					if f.spot == a:
 						return f.describe()
-				return "Ponton libre"
+				return tr("Free pontoon")
 			"plant":
-				return "Plantes aquatiques"
+				return tr("Water plants")
 			"aerator":
-				return "Aérateur"
+				return "Aerator"
 			"bench":
-				return "Banc"
+				return "Bench"
 			"bin":
-				return "Poubelle"
+				return "Bin"
 			"boutique":
-				return "Boutique d'appâts : %d € l'achat" % Game.prices.boutique
+				return tr("Bait shop: $%d per purchase") % Game.prices.boutique
 			"buvette":
-				return "Buvette : %d € la boisson" % Game.prices.buvette
+				return tr("Snack bar: $%d per drink") % Game.prices.buvette
 	if main.is_water(c):
-		return "Eau : environ %d poissons dans l'étang (%d cases)" % [int(Game.total_fish()), Game.water_tiles]
+		return tr("Water: about %d fish in the pond (%d tiles)") % [int(Game.total_fish()), Game.water_tiles]
 	if main.tile(c) == main.T.TREE:
-		return "Arbres et buissons"
+		return tr("Trees and bushes")
 	if main.tile(c) == main.T.PATH:
-		return "Chemin : les pêcheurs le préfèrent pour se déplacer"
+		return tr("Path: anglers prefer walking on it")
 	if main.is_bank(c):
-		return "Berge : on peut y poser un ponton"
-	return "Clique sur un pêcheur pour voir sa fiche, ou choisis un outil dans la barre du bas"
+		return tr("Bank: you can build a pontoon here")
+	return tr("Click an angler to see their card, or pick a tool in the bottom bar")
 
 
 # ------------------------------------------------------------------ fenêtre de gestion
@@ -408,11 +422,11 @@ func _build_manage_panel(root: Control) -> void:
 	manage_panel.add_child(vb)
 	var head := HBoxContainer.new()
 	vb.add_child(head)
-	var title := _label("GESTION DE L'ÉTANG", 10)
+	var title := _label(tr("POND MANAGEMENT"), 10)
 	title.add_theme_color_override("font_color", Color(1, 0.85, 0.5))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
-	var hint := _label("Échap pour fermer  ", 8)
+	var hint := _label(tr("Esc to close  "), 8)
 	hint.add_theme_color_override("font_color", Color(0.6, 0.65, 0.7))
 	head.add_child(hint)
 	head.add_child(_small_button(" X ", func(): manage_panel.visible = false))
@@ -460,20 +474,21 @@ func _tab(name: String) -> VBoxContainer:
 	var vb := VBoxContainer.new()
 	vb.name = name
 	tabs.add_child(vb)
+	tabs.set_tab_title(tabs.get_tab_count() - 1, tr(name))
 	return vb
 
 
 func _build_prices_tab() -> void:
-	var vb := _tab("Prix")
-	vb.add_child(_note("C'est toi qui fixes les prix. Trop cher : des pêcheurs repartent ou laissent une mauvaise note. Pas assez cher : tu perds de l'argent."))
+	var vb := _tab("Prices")
+	vb.add_child(_note(tr("You set the prices. Too expensive: anglers leave or give a bad rating. Too cheap: you lose money.")))
 	var grid := GridContainer.new()
 	grid.columns = 7
 	grid.add_theme_constant_override("h_separation", 4)
 	vb.add_child(grid)
-	for p in [["nokill", "Licence no kill (tout est relâché)"], ["kill", "Licence kill (garde le quota)"],
-			["quota", "Quota de la licence kill"], ["buvette", "Boisson à la buvette"],
-			["boutique", "Appâts à la boutique"]]:
-		var l := _label(p[1], 9)
+	for p in [["nokill", "No-kill license (everything released)"], ["kill", "Kill license (keeps the quota)"],
+			["quota", "Kill license quota"], ["buvette", "Snack bar drink"],
+			["boutique", "Bait at the shop"]]:
+		var l := _label(tr(p[1]), 9)
 		l.custom_minimum_size.x = 170
 		grid.add_child(l)
 		grid.add_child(_small_button(" -5 ", func(): _change_price(p[0], -5)))
@@ -517,34 +532,34 @@ func _price_opinion(key: String) -> Array:
 	if key == "quota":
 		var q := Game.kill_quota
 		if q == 0:
-			return ["licence kill sans intérêt", RED]
-		return ["généreux" if q >= 6 else ("normal" if q >= 2 else "très strict"), "#c8d0d8"]
+			return [tr("kill license pointless"), RED]
+		return [tr("generous") if q >= 6 else (tr("normal") if q >= 2 else tr("very strict")), "#c8d0d8"]
 	var p: int = Game.prices[key]
 	# Prix de référence : ce que le client moyen trouve « cher » (budget moyen pour la licence)
 	var ref := 18.0 if key == "nokill" or key == "kill" else (7.0 if key == "buvette" else 11.0)
 	var r := p / ref
 	if p == 0:
-		return ["gratuit !", GOLD]
+		return [tr("free!"), GOLD]
 	if r < 0.4:
-		return ["bon marché", GREEN]
+		return [tr("cheap"), GREEN]
 	if r < 0.65:
-		return ["correct", GREEN]
+		return [tr("fair"), GREEN]
 	if r < 0.9:
-		return ["un peu cher", GOLD]
+		return [tr("a bit pricey"), GOLD]
 	if r < 1.3:
-		return ["cher : des clients renoncent", RED]
-	return ["beaucoup trop cher", RED]
+		return [tr("pricey: some anglers give up"), RED]
+	return [tr("far too expensive"), RED]
 
 
 func _build_fish_tab() -> void:
-	var vb := _tab("Alevins")
-	vb.add_child(_note("Le pisciculteur vend des alevins (pas chers, mais il faut attendre qu'ils grandissent) ou des adultes (prêts à être pêchés). Choisis le nombre, puis Acheter."))
+	var vb := _tab("Stocking")
+	vb.add_child(_note(tr("The fish farm sells fry (cheap, but you have to wait for them to grow) or adults (ready to be caught). Choose how many, then Buy.")))
 	var top := HBoxContainer.new()
 	vb.add_child(top)
-	top.add_child(_label("Acheter des :", 9))
-	for opt in [[false, "Alevins"], [true, "Adultes"]]:
+	top.add_child(_label(tr("Buy:"), 9))
+	for opt in [[false, "Fry"], [true, "Adults"]]:
 		var b := Button.new()
-		b.text = opt[1]
+		b.text = tr(opt[1])
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_size_override("font_size", 9)
@@ -562,8 +577,8 @@ func _build_fish_tab() -> void:
 	# En-tête des colonnes
 	var header := HBoxContainer.new()
 	list.add_child(header)
-	for col in [["", 18], ["Espèce", 80], ["Dans l'eau", 50], ["Prix · taille", 84], ["Quantité", 0]]:
-		var hl := _label(col[0], 8)
+	for col in [["", 18], ["Species", 80], ["In pond", 50], ["Price · size", 84], ["Quantity", 0]]:
+		var hl := _label(tr(col[0]), 8)
 		hl.custom_minimum_size.x = col[1]
 		hl.add_theme_color_override("font_color", Color(0.65, 0.7, 0.75))
 		header.add_child(hl)
@@ -571,7 +586,7 @@ func _build_fish_tab() -> void:
 		var info: Dictionary = Game.SPECIES[sp]
 		buy_qty[sp] = 50 if info.fry_price < 1.0 else (10 if info.fry_price < 5.0 else 1)
 		var row := HBoxContainer.new()
-		row.tooltip_text = info.desc
+		row.tooltip_text = tr(info.desc)
 		row.mouse_filter = Control.MOUSE_FILTER_PASS
 		list.add_child(row)
 		var ic := TextureRect.new()
@@ -579,9 +594,9 @@ func _build_fish_tab() -> void:
 		ic.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
 		ic.custom_minimum_size = Vector2(18, 12)
 		row.add_child(ic)
-		var name_l := _label(info.name, 9)
+		var name_l := _label(tr(info.name), 9)
 		name_l.custom_minimum_size.x = 80
-		name_l.tooltip_text = info.desc
+		name_l.tooltip_text = tr(info.desc)
 		name_l.mouse_filter = Control.MOUSE_FILTER_PASS
 		row.add_child(name_l)
 		var have := _label("", 9)
@@ -622,25 +637,25 @@ func _change_qty(sp: String, d: int) -> void:
 
 
 func _build_pond_tab() -> void:
-	var vb := _tab("Étang")
+	var vb := _tab("Pond")
 	pond_text = _rich(9)
 	vb.add_child(pond_text)
 
 
 func _build_staff_tab() -> void:
-	var vb := _tab("Employés")
-	vb.add_child(_label("Les salaires sont payés à la fin de chaque journée.", 8))
+	var vb := _tab("Staff")
+	vb.add_child(_label(tr("Wages are paid at the end of each day."), 8))
 	for role in Game.STAFF:
 		var info: Dictionary = Game.STAFF[role]
 		var cb := CheckButton.new()
-		cb.text = "%s : %d € par jour" % [info.name, info.wage]
+		cb.text = tr("%s: $%d per day") % [tr(info.name), info.wage]
 		cb.add_theme_font_size_override("font_size", 9)
 		cb.focus_mode = Control.FOCUS_NONE
 		cb.button_pressed = Game.staff[role]
 		cb.toggled.connect(func(on): Game.set_staff(role, on))
 		vb.add_child(cb)
 		staff_checks[role] = cb
-		var d := _label("      " + info.desc, 8)
+		var d := _label("      " + tr(info.desc), 8)
 		d.add_theme_color_override("font_color", Color(0.7, 0.75, 0.8))
 		vb.add_child(d)
 
@@ -649,19 +664,19 @@ func _build_finance_tab() -> void:
 	var vb := _tab("Finances")
 	finance_text = _rich(8)
 	vb.add_child(finance_text)
-	loan_button = _small_button("Emprunter %d € (remboursé %d € par jour pendant %d jours)" % [
+	loan_button = _small_button(tr("Borrow $%d (repaid $%d per day for %d days)") % [
 		Game.LOAN_AMOUNT, Game.LOAN_DAILY, Game.LOAN_DAYS], func(): Game.take_loan(); _refresh_manage())
 	vb.add_child(loan_button)
 
 
 func _build_reviews_tab() -> void:
-	var vb := _tab("Avis")
+	var vb := _tab("Reviews")
 	reviews_text = _rich(8)
 	vb.add_child(reviews_text)
 
 
 func _build_goals_tab() -> void:
-	var vb := _tab("Objectifs")
+	var vb := _tab("Goals")
 	goals_text = _rich(9)
 	vb.add_child(goals_text)
 
@@ -671,7 +686,7 @@ func _lines_bb(d: Dictionary, color: String, sign: String) -> String:
 	var keys := d.keys()
 	keys.sort()
 	for k in keys:
-		t += "    %s : [color=%s]%s%d €[/color]\n" % [CATEGORY_NAMES.get(k, k), color, sign, d[k]]
+		t += tr("    %s: [color=%s]%s$%d[/color]\n") % [tr(CATEGORY_NAMES.get(k, k)), color, sign, d[k]]
 	if keys.is_empty():
 		t += "    -\n"
 	return t
@@ -693,21 +708,21 @@ func _refresh_manage() -> void:
 
 func _refresh_finance() -> void:
 	var r: Dictionary = Game.report
-	var t := "[b]Aujourd'hui (jour %d)[/b]\n" % Game.day
-	t += "  [color=%s]Recettes : +%d €[/color]\n" % [GREEN, Game.total(r.income)]
+	var t := tr("[b]Today (day %d)[/b]\n") % Game.day
+	t += tr("  [color=%s]Income: +$%d[/color]\n") % [GREEN, Game.total(r.income)]
 	t += _lines_bb(r.income, GREEN, "+")
-	t += "  [color=%s]Dépenses : -%d €[/color]" % [RED, Game.total(r.expenses)]
+	t += tr("  [color=%s]Expenses: -$%d[/color]") % [RED, Game.total(r.expenses)]
 	if Game.day_running:
-		t += " (+ salaires %d € et entretien %d € ce soir)" % [Game.wages_per_day(), Game.DAILY_UPKEEP]
+		t += tr(" (+ wages $%d and upkeep $%d tonight)") % [Game.wages_per_day(), Game.DAILY_UPKEEP]
 	t += "\n"
 	t += _lines_bb(r.expenses, RED, "-")
 	if Game.loan_days_left > 0:
-		t += "  Emprunt en cours : encore %d jours à %d €\n" % [Game.loan_days_left, Game.LOAN_DAILY]
-	t += "\n[b]Historique des journées[/b]\n"
+		t += tr("  Loan running: %d more days at $%d\n") % [Game.loan_days_left, Game.LOAN_DAILY]
+	t += tr("\n[b]Day history[/b]\n")
 	if Game.history.is_empty():
-		t += "  Aucune journée terminée pour l'instant.\n"
+		t += tr("  No day finished yet.\n")
 	else:
-		t += "[table=6][cell][b]Jour  [/b][/cell][cell][b]Recettes  [/b][/cell][cell][b]Dépenses  [/b][/cell][cell][b]Résultat  [/b][/cell][cell][b]Pêcheurs  [/b][/cell][cell][b]Note[/b][/cell]"
+		t += tr("[table=6][cell][b]Day  [/b][/cell][cell][b]Income  [/b][/cell][cell][b]Expenses  [/b][/cell][cell][b]Result  [/b][/cell][cell][b]Anglers  [/b][/cell][cell][b]Rating[/b][/cell]")
 		for i in range(Game.history.size() - 1, maxi(-1, Game.history.size() - 13), -1):
 			var d: Dictionary = Game.history[i]
 			var res: int = d.income_total - d.expenses_total
@@ -720,11 +735,11 @@ func _refresh_finance() -> void:
 		if d.has("month_summary"):
 			months.append(d.month_summary)
 	if months.size() > 0:
-		t += "\n[b]Mois terminés[/b]\n[table=5][cell][b]Mois  [/b][/cell][cell][b]Recettes  [/b][/cell][cell][b]Dépenses  [/b][/cell][cell][b]Résultat  [/b][/cell][cell][b]Note[/b][/cell]"
+		t += tr("\n[b]Finished months[/b]\n[table=5][cell][b]Month  [/b][/cell][cell][b]Income  [/b][/cell][cell][b]Expenses  [/b][/cell][cell][b]Result  [/b][/cell][cell][b]Rating[/b][/cell]")
 		for m in months:
 			var res: int = m.income_total - m.expenses_total
 			t += "[cell]%s[/cell][cell]+%d[/cell][cell]-%d[/cell][cell][color=%s]%+d[/color][/cell][cell]%.1f → %.1f[/cell]" % [
-				m.title.replace("Bilan du mois : ", ""), m.income_total, m.expenses_total, GREEN if res >= 0 else RED, res,
+				m.title.replace(tr("Month report: "), ""), m.income_total, m.expenses_total, GREEN if res >= 0 else RED, res,
 				m.rating_start, m.rating_end]
 		t += "[/table]\n"
 	finance_text.text = t
@@ -738,12 +753,12 @@ func _refresh_pond() -> void:
 	var peaceful: float = pond.biomass_kg(true)
 	var load := peaceful / maxf(cap, 1.0)
 	var load_col := GREEN if load < 1.0 else (GOLD if load < 1.3 else RED)
-	var t := "[b]L'étang : %d poissons, %s au total[/b]   [color=#a0a8b0]%s · eau %d %%[/color]\n" % [
+	var t := tr("[b]The pond: %d fish, %s in total[/b]   [color=#a0a8b0]%s · water %d %%[/color]\n") % [
 		pond.total_count(), Pond.weight_text(pond.biomass_kg() * 1000.0), Game.season(), int(Game.health)]
-	t += "Nourriture des poissons non carnassiers : [color=%s]%d %% utilisée[/color] (%s sur %s possibles). " % [
+	t += tr("Food for non-predatory fish: [color=%s]%d %% used[/color] (%s out of %s possible). ") % [
 		load_col, int(load * 100), Pond.weight_text(peaceful * 1000.0), Pond.weight_text(cap * 1000.0)]
-	t += "[color=#a0a8b0]Au-delà de 100 %, les poissons grandissent mal et l'eau se dégrade. Plantes, aérateur et santé de l'eau augmentent la nourriture.[/color]\n"
-	t += "[table=7][cell][b]Espèce  [/b][/cell][cell][b]Nombre  [/b][/cell][cell][b]Pêchables  [/b][/cell][cell][b]Adultes  [/b][/cell][cell][b]Taille moy.  [/b][/cell][cell][b]Plus gros  [/b][/cell][cell][b]Frai[/b][/cell]"
+	t += tr("[color=#a0a8b0]Above 100%, fish grow poorly and the water gets worse. Plants, an aerator and water health increase the food.[/color]\n")
+	t += tr("[table=7][cell][b]Species  [/b][/cell][cell][b]Count  [/b][/cell][cell][b]Catchable  [/b][/cell][cell][b]Adults  [/b][/cell][cell][b]Avg size  [/b][/cell][cell][b]Biggest  [/b][/cell][cell][b]Spawning[/b][/cell]")
 	for sp in Game.SPECIES_ORDER:
 		var st: Dictionary = pond.stats(sp)
 		var info: Dictionary = Game.SPECIES[sp]
@@ -755,56 +770,56 @@ func _refresh_pond() -> void:
 			big = "%d cm" % int(st.max)
 			if Pond.is_legend(sp, st.max):
 				big = "[color=%s]%d cm ★[/color]" % [GOLD, int(st.max)]
-		var spawn: String = "ne se reproduit pas" if info.mature <= 0.0 else Game.MONTH_NAMES[info.spawn].to_lower()
+		var spawn: String = tr("does not breed") if info.mature <= 0.0 else tr(Game.MONTH_NAMES[info.spawn]).to_lower()
 		t += "[cell][color=%s]%s%s[/color]  [/cell][cell]%d[/cell][cell]%d[/cell][cell]%s[/cell][cell]%s[/cell][cell]%s[/cell][cell][color=#a0a8b0]%s[/color][/cell]" % [
-			col, info.name, " (C)" if info.get("pred", false) else "", st.count, st.catchable,
+			col, tr(info.name), tr(" (P)") if info.get("pred", false) else "", st.count, st.catchable,
 			("%d" % st.adults) if info.mature > 0.0 else "-",
 			("%d cm" % int(st.avg)) if st.count > 0 else "-", big, spawn]
-	t += "[/table]\n[color=#a0a8b0](C) = carnassier : il mange les poissons plus petits que lui. ★ = taille légendaire.[/color]\n"
+	t += tr("[/table]\n[color=#a0a8b0](P) = predator: eats fish smaller than itself. ★ = legendary size.[/color]\n")
 	if not Game.history.is_empty():
 		var last: Dictionary = Game.history[-1]
 		var parts := []
-		for k in [["born", "nés"], ["eaten", "mangés par les carnassiers"], ["died", "morts naturellement"]]:
+		for k in [["born", tr("born")], ["eaten", tr("eaten by predators")], ["died", tr("died naturally")]]:
 			var n := 0
 			for sp in last.get(k[0], {}):
 				n += last[k[0]][sp]
 			if n > 0:
 				parts.append("%d %s" % [n, k[1]])
 		if parts.size() > 0:
-			t += "Dernière nuit : %s.\n" % ", ".join(parts)
-	t += "\n[b]Records de l'étang[/b] (plus gros poissons pris)\n"
+			t += tr("Last night: %s.\n") % ", ".join(parts)
+	t += tr("\n[b]Pond records[/b] (biggest fish caught)\n")
 	if pond.records.is_empty():
-		t += "  Aucun pour l'instant.\n"
+		t += tr("  None yet.\n")
 	for sp in Game.SPECIES_ORDER:
 		if pond.records.has(sp):
 			var r: Dictionary = pond.records[sp]
-			t += "  %s : %d cm, %s, par %s (jour %d)%s\n" % [Game.SPECIES[sp].name, int(round(r.cm)),
-				Pond.weight_text(r.g), r.by, r.day, ("  [color=%s]★ légendaire[/color]" % GOLD) if Pond.is_legend(sp, r.cm) else ""]
+			t += tr("  %s: %d cm, %s, by %s (day %d)%s\n") % [tr(Game.SPECIES[sp].name), int(round(r.cm)),
+				Pond.weight_text(r.g), r.by, r.day, (tr("  [color=%s]★ legendary[/color]") % GOLD) if Pond.is_legend(sp, r.cm) else ""]
 	pond_text.text = t
 
 
 func _refresh_reviews() -> void:
-	var t := "[b]Note de l'étang : %.1f / 5[/b]  %s  (moyenne des %d derniers avis)\n" % [
+	var t := tr("[b]Pond rating: %.1f / 5[/b]  %s  (average of the last %d reviews)\n") % [
 		Game.reputation(), _stars_bb(Game.reputation()), Game.reviews.size()]
-	t += "[color=#a0a8b0]La note ne dépend que de la satisfaction des pêcheurs : prises, propreté, confort et prix, avec des priorités différentes selon leur technique.[/color]\n\n"
+	t += tr("[color=#a0a8b0]The rating only depends on how satisfied anglers are: catches, cleanliness, comfort and price, with different priorities depending on their technique.[/color]\n\n")
 	if Game.review_log.is_empty():
-		t += "Pas encore d'avis : attends que les premiers pêcheurs repartent.\n"
+		t += tr("No reviews yet: wait for the first anglers to leave.\n")
 	for rv in Game.review_log:
 		var h := int(rv.hour)
 		var det: Dictionary = rv.details
-		t += "%s [b]%s[/b] [color=#a0a8b0](jour %d, %02dh)[/color]\n" % [_stars_bb(rv.stars), rv.name, rv.day, h]
-		t += "    « %s »  [color=#a0a8b0]prises %d%%, propreté %d%%, confort %d%%, prix %d%%[/color]\n" % [
+		t += tr("%s [b]%s[/b] [color=#a0a8b0](day %d, %02d:00)[/color]\n") % [_stars_bb(rv.stars), rv.name, rv.day, h]
+		t += tr("    “%s”  [color=#a0a8b0]catches %d%%, cleanliness %d%%, comfort %d%%, price %d%%[/color]\n") % [
 			rv.comment, int(det.catch * 100), int(det.clean * 100), int(det.comfort * 100), int(det.price * 100)]
 	reviews_text.text = t
 
 
 func _refresh_goals() -> void:
-	var t := "[b]Ce que la note de l'étang débloque[/b]\n"
-	t += "[color=#a0a8b0]Il faut au moins %d avis pour que la note compte. Un déblocage est définitif.[/color]\n\n" % Game.MIN_REVIEWS_FOR_UNLOCK
+	var t := tr("[b]What the pond rating unlocks[/b]\n")
+	t += tr("[color=#a0a8b0]The rating needs at least %d reviews to count. Unlocks are permanent.[/color]\n\n") % Game.MIN_REVIEWS_FOR_UNLOCK
 	for u in Game.UNLOCKS:
 		var ok := Game.is_unlocked(u.key)
-		t += "%s  %.1f étoiles : %s  %s\n" % [_stars_bb(u.stars), u.stars, u.text,
-			("[color=%s]débloqué[/color]" % GREEN) if ok else "[color=#a0a8b0]verrouillé[/color]"]
+		t += tr("%s  %.1f stars: %s  %s\n") % [_stars_bb(u.stars), u.stars, tr(u.text),
+			(tr("[color=%s]unlocked[/color]") % GREEN) if ok else tr("[color=#a0a8b0]locked[/color]")]
 	goals_text.text = t
 
 
@@ -823,7 +838,7 @@ func _build_fisher_panel(root: Control) -> void:
 	fisher_panel.add_child(vb)
 	var head := HBoxContainer.new()
 	vb.add_child(head)
-	var title := _label("FICHE DU PÊCHEUR", 9)
+	var title := _label(tr("ANGLER CARD"), 9)
 	title.add_theme_color_override("font_color", Color(1, 0.85, 0.5))
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	head.add_child(title)
@@ -844,38 +859,47 @@ func _refresh_fisher() -> void:
 		return
 	if not is_instance_valid(fisher_target) or fisher_target.is_queued_for_deletion() \
 			or fisher_target.state == fisher_target.S.LEAVING:
-		if not fisher_last.contains("Il est reparti"):
-			fisher_last += "\n[i]Il est reparti.[/i]"
+		if not fisher_last.contains(tr("They left")):
+			fisher_last += tr("\n[i]They left.[/i]")
 		fisher_text.text = fisher_last
 		return
 	var f := fisher_target
 	var mood: float = f.current_mood()
-	var mood_txt := "ravi" if mood >= 0.75 else ("content" if mood >= 0.6 else ("mitigé" if mood >= 0.45 else "mécontent"))
+	var mood_txt := tr("delighted") if mood >= 0.75 else (tr("happy") if mood >= 0.6 else (tr("so-so") if mood >= 0.45 else tr("unhappy")))
 	var mood_col := GREEN if mood >= 0.6 else (GOLD if mood >= 0.45 else RED)
 	var t := "[b]%s[/b]\n" % f.who_text()
-	t += "%s · budget %d €\n" % [f.license_text().capitalize(), f.budget]
+	t += tr("%s · budget $%d\n") % [_cap(f.license_text()), f.budget]
 	if f.state == f.S.FISHING:
-		t += "Pêche depuis %s (reste ~%s)\n" % [_hours_text(f.fished_hours), _hours_text(maxf(0.0, f.stay_hours - f.fished_hours))]
+		t += tr("Fishing for %s (~%s left)\n") % [_hours_text(f.fished_hours), _hours_text(maxf(0.0, f.stay_hours - f.fished_hours))]
 	else:
-		t += "En route vers son ponton\n"
-	t += "Humeur : [color=%s]%s (%d %%)[/color]\n" % [mood_col, mood_txt, int(mood * 100)]
+		t += tr("Walking to their pontoon\n")
+	t += tr("Mood: [color=%s]%s (%d %%)[/color]\n") % [mood_col, mood_txt, int(mood * 100)]
 	if f.bubble != null and f.bubble.visible:
-		t += "[i]« %s »[/i]\n" % f.bubble_label.text
-	t += "\n[b]Prises : %d[/b]\n" % f.catch_log.size()
+		t += "[i]“%s”[/i]\n" % f.bubble_label.text
+	t += tr("\n[b]Catches: %d[/b]\n") % f.catch_log.size()
 	if f.catch_log.is_empty():
-		t += "[color=#a0a8b0]Rien pour l'instant.[/color]\n"
+		t += tr("[color=#a0a8b0]Nothing yet.[/color]\n")
 	for i in range(f.catch_log.size() - 1, -1, -1):
 		var c: Dictionary = f.catch_log[i]
-		var line := "%02dh  %s %d cm, %s" % [int(c.hour), Game.SPECIES[c.sp].name, int(round(c.l)), Pond.weight_text(c.g)]
+		var line := "%02dh  %s %d cm, %s" % [int(c.hour), tr(Game.SPECIES[c.sp].name), int(round(c.l)), Pond.weight_text(c.g)]
 		if c.kept:
-			line += " [color=%s](gardé)[/color]" % GOLD
+			line += tr(" [color=%s](kept)[/color]") % GOLD
 		if c.legend:
 			line = "[color=%s]★ %s[/color]" % [GOLD, line]
 		elif c.record:
-			line += " [color=%s]record ![/color]" % GREEN
+			line += tr(" [color=%s]record![/color]") % GREEN
 		t += line + "\n"
 	fisher_last = t
 	fisher_text.text = t
+
+
+## Montant signé : +$50 ou -$70 (en français : +50 $ ou -70 $).
+func _cap(t: String) -> String:
+	return t if t.is_empty() else t[0].to_upper() + t.substr(1)
+
+
+func _signed(v: int) -> String:
+	return tr("+$%d") % v if v >= 0 else tr("-$%d") % -v
 
 
 func _hours_text(h: float) -> String:
@@ -901,7 +925,7 @@ func _build_report_panel(root: Control) -> void:
 	report_text = _rich(8)
 	vb.add_child(report_text)
 	var b := Button.new()
-	b.text = "Commencer la journée suivante"
+	b.text = tr("Start the next day")
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(func():
 		report_panel.visible = false
@@ -912,25 +936,25 @@ func _build_report_panel(root: Control) -> void:
 func _summary_bb(s: Dictionary) -> String:
 	var res: int = s.income_total - s.expenses_total
 	var t := "\n[center][b][color=%s]%s[/color][/b][/center]\n" % [GOLD, s.title.to_upper()]
-	t += "  %d journées · %d pêcheurs · %d prises (%d gardées) · %d amendes\n" % [s.days, s.clients, s.catches, s.kept, s.fines]
-	t += "  [color=%s]Recettes : +%d €[/color]\n" % [GREEN, s.income_total] + _lines_bb(s.income, GREEN, "+")
-	t += "  [color=%s]Dépenses : -%d €[/color]\n" % [RED, s.expenses_total] + _lines_bb(s.expenses, RED, "-")
-	t += "  Résultat : [color=%s]%+d €[/color]   Trésorerie : %d € → %d €\n" % [GREEN if res >= 0 else RED, res, s.money_start, s.money_end]
-	t += "  Note de l'étang : %.1f → %.1f  %s\n" % [s.rating_start, s.rating_end, _stars_bb(s.rating_end)]
-	t += "  Santé de l'étang : %d %% → %d %%\n" % [int(s.health_start), int(s.health_end)]
+	t += tr("  %d days · %d anglers · %d catches (%d kept) · %d fines\n") % [s.days, s.clients, s.catches, s.kept, s.fines]
+	t += tr("  [color=%s]Income: +$%d[/color]\n") % [GREEN, s.income_total] + _lines_bb(s.income, GREEN, "+")
+	t += tr("  [color=%s]Expenses: -$%d[/color]\n") % [RED, s.expenses_total] + _lines_bb(s.expenses, RED, "-")
+	t += tr("  Result: [color=%s]%s[/color]   Cash: $%d → $%d\n") % [GREEN if res >= 0 else RED, _signed(res), s.money_start, s.money_end]
+	t += tr("  Pond rating: %.1f → %.1f  %s\n") % [s.rating_start, s.rating_end, _stars_bb(s.rating_end)]
+	t += tr("  Pond health: %d %% → %d %%\n") % [int(s.health_start), int(s.health_end)]
 	return t
 
 
 func show_report(r: Dictionary) -> void:
 	var result: int = r.money_end - r.money_start
-	var t := "[center][b]BILAN DU JOUR %d[/b]  [color=#a0a8b0]%s[/color][/center]\n" % [r.day, Game.date_text(r.day)]
-	t += "[b]Recettes[/b]  [color=%s]+%d €[/color]\n" % [GREEN, r.income_total] + _lines_bb(r.income, GREEN, "+")
-	t += "[b]Dépenses[/b]  [color=%s]-%d €[/color]\n" % [RED, r.expenses_total] + _lines_bb(r.expenses, RED, "-")
-	t += "[b]Résultat[/b]  [color=%s]%+d €[/color]   (trésorerie %d €)\n" % [GREEN if result >= 0 else RED, result, r.money_end]
-	t += "[b]Pêcheurs[/b]\n"
-	t += "    Venus : %d   (no kill %d, kill %d, sans licence %d)\n" % [r.clients, r.licenses.nokill, r.licenses.kill, r.licenses.none]
+	var t := tr("[center][b]DAY %d REPORT[/b]  [color=#a0a8b0]%s[/color][/center]\n") % [r.day, Game.date_text(r.day)]
+	t += tr("[b]Income[/b]  [color=%s]+$%d[/color]\n") % [GREEN, r.income_total] + _lines_bb(r.income, GREEN, "+")
+	t += tr("[b]Expenses[/b]  [color=%s]-$%d[/color]\n") % [RED, r.expenses_total] + _lines_bb(r.expenses, RED, "-")
+	t += tr("[b]Result[/b]  [color=%s]%s[/color]   (cash $%d)\n") % [GREEN if result >= 0 else RED, _signed(result), r.money_end]
+	t += tr("[b]Anglers[/b]\n")
+	t += tr("    Came: %d   (no-kill %d, kill %d, no license %d)\n") % [r.clients, r.licenses.nokill, r.licenses.kill, r.licenses.none]
 	if r.lost > 0:
-		t += "    Repartis : %d   (pas de ponton libre %d, trop cher %d, personne à l'accueil %d)\n" % [
+		t += tr("    Turned away: %d   (no free pontoon %d, too expensive %d, nobody at reception %d)\n") % [
 			r.lost, r.lost - r.lost_price - r.lost_queue, r.lost_price, r.lost_queue]
 	var revs: Array = r.reviews
 	var avg := 0.0
@@ -938,35 +962,35 @@ func show_report(r: Dictionary) -> void:
 		avg += x
 	if revs.size() > 0:
 		avg /= revs.size()
-	t += "    Prises : %d dont %d gardées   Note du jour : %s\n" % [r.catches, r.kept,
-		("%.1f/5 (%d avis)" % [avg, revs.size()]) if revs.size() > 0 else "-"]
+	t += tr("    Catches: %d, %d kept   Day rating: %s\n") % [r.catches, r.kept,
+		(tr("%.1f/5 (%d reviews)") % [avg, revs.size()]) if revs.size() > 0 else "-"]
 	if r.regulars.size() > 0:
-		t += "    Habitués venus : %s\n" % ", ".join(r.regulars)
+		t += tr("    Regulars who came: %s\n") % ", ".join(r.regulars)
 	if r.fines_list.size() > 0:
 		var names := []
 		for k in r.fines_list:
-			names.append(Game.FINE_NAMES[k])
-		t += "    [color=%s]Amendes dressées : %s[/color]\n" % [GOLD, ", ".join(names)]
+			names.append(tr(Game.FINE_NAMES[k]))
+		t += tr("    [color=%s]Fines issued: %s[/color]\n") % [GOLD, ", ".join(names)]
 	if r.poached > 0:
-		t += "    [color=%s]Le braconnier a emporté %d poisson(s) sans être pris.[/color]\n" % [RED, r.poached]
-	t += "[b]Étang[/b]\n"
-	t += "    Santé : %d %% → %d %%\n" % [int(r.health_start), int(r.health_end)]
+		t += tr("    [color=%s]The poacher took %d fish without getting caught.[/color]\n") % [RED, r.poached]
+	t += tr("[b]Pond[/b]\n")
+	t += tr("    Health: %d %% → %d %%\n") % [int(r.health_start), int(r.health_end)]
 	var parts := []
 	for sp in Game.SPECIES_ORDER:
 		var a := int(r.stock_start.get(sp, 0))
 		var b := int(r.stock_end.get(sp, 0))
 		if a == 0 and b == 0:
 			continue
-		parts.append("%s %d → [color=%s]%d[/color]" % [Game.SPECIES[sp].name, a, GREEN if b >= a else RED, b])
-	t += "    Poissons : " + ", ".join(parts) + "\n"
+		parts.append("%s %d → [color=%s]%d[/color]" % [tr(Game.SPECIES[sp].name), a, GREEN if b >= a else RED, b])
+	t += tr("    Fish: ") + ", ".join(parts) + "\n"
 	var nb := {"born": 0, "eaten": 0, "died": 0}
 	for k in nb:
 		for sp in r.get(k, {}):
 			nb[k] += r[k][sp]
-	t += "    Cette nuit : %d naissances, %d mangés par les carnassiers, %d morts naturelles\n" % [nb.born, nb.eaten, nb.died]
+	t += tr("    Tonight: %d births, %d eaten by predators, %d natural deaths\n") % [nb.born, nb.eaten, nb.died]
 	for lg in r.get("legends", []):
-		t += "    [color=%s]★ Prise légendaire : %s de %d cm par %s[/color]\n" % [GOLD,
-			Game.SPECIES[lg.sp].name.to_lower(), int(round(lg.l)), lg.by]
+		t += tr("    [color=%s]★ Legendary catch: %s of %d cm by %s[/color]\n") % [GOLD,
+			tr(Game.SPECIES[lg.sp].name).to_lower(), int(round(lg.l)), lg.by]
 	for e in r.get("events", []):
 		t += "[color=%s]• %s[/color]\n" % [GOLD, e]
 	if r.has("month_summary"):
@@ -995,25 +1019,28 @@ func _build_help_panel(root: Control) -> void:
 	rt.add_theme_font_size_override("normal_font_size", 9)
 	rt.add_theme_font_size_override("bold_font_size", 9)
 	rt.text = "[center][b]POND WARDEN — prototype[/b][/center]\n" \
-		+ "Tu gères un étang de pêche. Les pêcheurs arrivent, prennent une licence à l'accueil " \
-		+ "(no kill ou kill), s'installent sur un ponton libre, pêchent puis repartent en laissant un avis.\n\n" \
-		+ "• [b]Pontons[/b] : un pêcheur par ponton. Pas de ponton libre = client perdu.\n" \
-		+ "• [b]Poissons[/b] : chaque poisson a sa taille, grandit, se reproduit au printemps et les carnassiers mangent les plus petits. Quelques rares deviennent légendaires.\n" \
-		+ "• [b]Clique sur un pêcheur[/b] pour voir son humeur et ses prises.\n" \
-		+ "• [b]Gestion[/b] (icônes en bas à droite) : prix des licences et des commerces, alevins, " \
-		+ "employés, finances, avis et objectifs.\n" \
-		+ "• [b]Garde-pêche[/b] : sans lui, les resquilleurs et les tricheurs ne paient jamais d'amende.\n" \
-		+ "• [b]Santé de l'étang[/b] : baisse avec les déchets. Agent d'entretien, poubelles, plantes et aérateur la protègent.\n" \
-		+ "• [b]Note[/b] : moyenne des avis. Plus elle monte, plus il vient de monde, et elle débloque du contenu.\n" \
-		+ "• Une journée = un bilan. 4 journées = un mois, 48 = une saison de pêche.\n\n" \
-		+ "Raccourcis : Espace = pause, 1/2/3 = vitesse, G = gestion, Échap = fermer, clic droit = annuler l'outil."
+		+ tr("You run a fishing pond. Anglers arrive, buy a license at reception ") \
+		+ tr("(no-kill or kill), settle on a free pontoon, fish, then leave a review.\n\n") \
+		+ tr("• [b]Pontoons[/b]: one angler per pontoon. No free pontoon = lost customer.\n") \
+		+ tr("• [b]Fish[/b]: every fish has its own size, grows, breeds in spring, and predators eat the smaller ones. A rare few become legendary.\n") \
+		+ tr("• [b]Click an angler[/b] to see their mood and catches.\n") \
+		+ tr("• [b]Manage[/b] (bottom right): license and shop prices, fish stocking, ") \
+		+ tr("staff, finances, reviews and goals.\n") \
+		+ tr("• [b]Warden[/b]: without one, cheaters and fare dodgers never pay a fine.\n") \
+		+ tr("• [b]Pond health[/b]: drops with litter. A groundskeeper, bins, plants and an aerator protect it.\n") \
+		+ tr("• [b]Rating[/b]: average of the reviews. The higher it goes, the more people come, and it unlocks content.\n") \
+		+ tr("• One day = one report. 4 days = one month, 48 = one fishing season.\n\n") \
+		+ tr("Shortcuts: Space = pause, 1/2/3 = speed, G = manage, Esc = close, right click = cancel tool.")
 	vb.add_child(rt)
 	var b := Button.new()
-	b.text = "C'est parti !"
+	b.text = tr("Let's go!")
 	b.focus_mode = Control.FOCUS_NONE
 	b.pressed.connect(func(): help_panel.visible = false; Game.set_speed(1))
 	vb.add_child(b)
-	Game.speed = 0
+	if show_help:
+		Game.speed = 0
+	else:
+		help_panel.visible = false
 
 
 # ------------------------------------------------------------------ messages
@@ -1026,7 +1053,7 @@ func show_notification(text: String, color: Color) -> void:
 	notif_box.add_child(p)
 	while notif_box.get_child_count() > 4:
 		notif_box.get_child(0).free()
-	var tw := create_tween()
+	var tw := p.create_tween()
 	tw.tween_interval(3.0)
 	tw.tween_property(p, "modulate:a", 0.0, 0.6)
 	tw.tween_callback(p.queue_free)
@@ -1034,7 +1061,7 @@ func show_notification(text: String, color: Color) -> void:
 
 # ------------------------------------------------------------------ rafraîchissement
 func _refresh() -> void:
-	money_label.text = "%d €" % Game.money
+	money_label.text = tr("$%d") % Game.money
 	money_label.add_theme_color_override("font_color", Color(1, 0.55, 0.5) if Game.money < 0 else Color(0.95, 0.9, 0.6))
 	health_bar.value = Game.health
 	var fill := health_bar.get_theme_stylebox("fill") as StyleBoxFlat
@@ -1045,7 +1072,7 @@ func _refresh() -> void:
 	for s in speed_buttons:
 		speed_buttons[s].button_pressed = (s == Game.speed)
 	for k in price_labels:
-		price_labels[k].text = ("%d" % Game.kill_quota) if k == "quota" else ("%d €" % Game.prices[k])
+		price_labels[k].text = ("%d" % Game.kill_quota) if k == "quota" else (tr("$%d") % Game.prices[k])
 		var op: Array = _price_opinion(k)
 		price_feedback[k].text = op[0]
 		price_feedback[k].add_theme_color_override("font_color", Color(op[1]))
@@ -1056,10 +1083,10 @@ func _refresh() -> void:
 		if not Game.has_boutique:
 			shops.append("boutique")
 		var daily := Game.expected_daily_visitors()
-		price_info.text = "Pêcheurs attendus aujourd'hui : environ %d (selon la note, le prix de la licence la moins chère et la saison : %s). Il en vient surtout le matin et en début d'après-midi. Un pêcheur occupe un ponton 2 à 6 heures : prévois assez de pontons (%d actuellement)." % [
+		price_info.text = tr("Anglers expected today: about %d (depends on the rating, the cheapest license price and the season: %s). Most come in the morning and early afternoon. An angler takes a pontoon for 2 to 6 hours: build enough pontoons (%d right now).") % [
 			int(round(daily)), Game.season().to_lower(), Game.pontons]
 		if shops.size() > 0:
-			price_info.text += " Pas encore construit : %s." % ", ".join(shops)
+			price_info.text += tr(" Not built yet: %s.") % ", ".join(shops)
 	for k in size_buttons:
 		size_buttons[k].set_pressed_no_signal(k == buy_adult)
 	for sp in stock_rows:
@@ -1072,16 +1099,19 @@ func _refresh() -> void:
 		row.qty.text = "%d" % buy_qty[sp]
 		if price <= 0.0:
 			row.unit.text = "-"
-			row.button.text = "Pas en vente"
+			row.button.text = tr("Not for sale")
 			row.button.disabled = true
-			row.note.text = "protégée" if info.get("protected", false) else ""
+			row.note.text = tr("protected") if info.get("protected", false) else ""
 			continue
-		row.unit.text = ("%s € · %d cm" % [("%.2f" % price).replace(".", ","), int(length)]).replace(",00", "")
+		var p_txt := ("%.2f" % price).trim_suffix(".00")
+		if I18n.language() == "fr":
+			p_txt = p_txt.replace(".", ",")
+		row.unit.text = tr("$%s · %d cm") % [p_txt, int(length)]
 		var cost: int = Game.fish_price(sp, buy_adult, buy_qty[sp])
-		row.button.text = "Acheter : %d €" % cost
+		row.button.text = tr("Buy: $%d") % cost
 		var ok := Game.species_unlocked(sp)
 		row.button.disabled = not ok or cost > Game.money
-		row.note.text = "" if ok else "à %.1f ★" % Game.unlock_info(Game.SPECIES_UNLOCK[sp]).stars
+		row.note.text = "" if ok else tr("at %.1f ★") % Game.unlock_info(Game.SPECIES_UNLOCK[sp]).stars
 	for role in staff_checks:
 		staff_checks[role].set_pressed_no_signal(Game.staff[role])
 
